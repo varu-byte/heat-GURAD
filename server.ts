@@ -44,8 +44,14 @@ import { getExtendedForecastWithUncertainty } from './services/forecastService.t
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function resolveProjectFile(...segments: string[]): string {
+  const fromDir = path.join(__dirname, ...segments);
+  if (fs.existsSync(fromDir)) return fromDir;
+  return path.join(process.cwd(), ...segments);
+}
+
 const FIREBASE_CONFIG = JSON.parse(
-  fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf-8')
+  fs.readFileSync(resolveProjectFile('firebase-applet-config.json'), 'utf-8')
 );
 const FIREBASE_PROJECT_ID: string = FIREBASE_CONFIG.projectId;
 const FIREBASE_JWKS = createRemoteJWKSet(
@@ -274,7 +280,7 @@ function loadStaticReliefPoints(): Array<{
   facilities: string[];
 }> {
   try {
-    const filePath = path.join(__dirname, 'data', 'relief-points.json');
+    const filePath = resolveProjectFile('data', 'relief-points.json');
     const raw = fs.readFileSync(filePath, 'utf-8');
     return JSON.parse(raw);
   } catch (err) {
@@ -1560,4 +1566,9 @@ export class ErrorOverlay {}
   });
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export { app };
+export default app;

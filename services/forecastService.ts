@@ -14,7 +14,9 @@ import {
   roundCoordKey,
 } from './weather';
 
-const RUNTIME_DIR = path.join(process.cwd(), '.runtime');
+const RUNTIME_DIR = process.env.VERCEL
+  ? path.join('/tmp', '.runtime')
+  : path.join(process.cwd(), '.runtime');
 const CALIBRATION_PATH = path.join(RUNTIME_DIR, 'forecast-calibration.json');
 
 interface CalibrationStore {

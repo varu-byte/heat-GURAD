@@ -24,7 +24,9 @@ import {
 import { buildDeterministicSafetyProtocol, generateAiEscalationAnalysis } from './aiAdvisor';
 import { dispatchSmsWithRetry, getSmsGatewayConfigStatus, maskPhoneNumber } from './smsService';
 
-const RUNTIME_DIR = path.join(process.cwd(), '.runtime');
+const RUNTIME_DIR = process.env.VERCEL
+  ? path.join('/tmp', '.runtime')
+  : path.join(process.cwd(), '.runtime');
 const STORE_PATH = path.join(RUNTIME_DIR, 'escalation-store.json');
 
 interface StoreShape {
