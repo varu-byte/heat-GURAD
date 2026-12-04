@@ -241,25 +241,25 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
   const activeAlertsCount = overview?.stats.totalActiveAlerts ?? 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-5 space-y-6 pb-16">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-16">
       {/* Authority Header Banner */}
-      <div className="bg-stone-900 text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-stone-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-[#1B2340] text-white rounded-[20px] p-5 sm:p-6 shadow-lg border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-600 text-white shadow-md shrink-0">
-            <Building className="h-7 w-7" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-600 text-white shadow-sm shrink-0">
+            <Building className="h-6 w-6" strokeWidth={1.75} />
           </div>
           <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-amber-400">
+            <span className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
               {lang === 'ta'
                 ? 'ஹீட்கார்ட் • அதிகாரப்பூர்வ வெப்ப கட்டுப்பாட்டு மையம்'
-                : 'HeatGuard · Greater Chennai Corporation Authority Console'}
+                : 'Chennai Heat Guard · GCC Authority Console'}
             </span>
-            <h2 className="text-lg sm:text-xl font-black tracking-tight">
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
               {lang === 'ta'
                 ? 'தானியங்கி வெப்ப எச்சரிக்கை & ஹாட்ஸ்பாட் மேலாண்மை'
                 : 'Automatic Alert Escalation & Regional Hotspot Command'}
             </h2>
-            <p className="text-xs text-stone-400">
+            <p className="text-xs text-slate-300 mt-0.5">
               {lang === 'ta'
                 ? 'Open-Meteo நேரடி தரவு • FCM & SMS எச்சரிக்கை அமைப்பு • நிலையான நிவாரண மைய வரைபடம்'
                 : 'Live Open-Meteo 4-tier detection • FCM & SMS auto-escalation • Read-only ward hotspot analytics'}
@@ -270,9 +270,9 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
           {firebaseUser ? (
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-800 border border-stone-700 text-xs font-bold text-stone-200">
+              <span className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-slate-100">
                 <ShieldCheck
-                  className={`w-4 h-4 ${isAdmin ? 'text-emerald-400' : 'text-amber-400'}`}
+                  className={`w-4 h-4 ${isAdmin ? 'text-emerald-400' : 'text-amber-300'}`}
                 />
                 <span>
                   {isAdmin ? 'Admin:' : 'Signed in:'} {firebaseUser.email}
@@ -281,8 +281,9 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
               <button
                 type="button"
                 onClick={() => signOutFirebase()}
-                className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 transition cursor-pointer"
+                className="min-h-[48px] min-w-[48px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 flex items-center justify-center transition cursor-pointer"
                 title="Sign out"
+                aria-label="Sign out"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -291,7 +292,7 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
             <button
               type="button"
               onClick={handleSignInAdmin}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1B2340] text-sm font-extrabold transition cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Admin Google Sign-In</span>
@@ -303,21 +304,21 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
       {/* Authority Section Navigation Tabs */}
       <nav
         aria-label="Authority Console Sections"
-        className="flex flex-wrap items-center gap-2 bg-white dark:bg-stone-900 p-2 rounded-2xl border border-stone-200 dark:border-stone-800"
+        className="flex flex-wrap items-center gap-2 hg-card p-2"
       >
         <button
           type="button"
           onClick={() => setActiveTab('escalation')}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
             activeTab === 'escalation'
-              ? 'bg-stone-900 text-white dark:bg-orange-600'
-              : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
           <BellRing className="w-4 h-4" />
           <span>Alert Escalation Center</span>
           {activeAlertsCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-extrabold tabular-nums">
               {activeAlertsCount}
             </span>
           )}
@@ -326,10 +327,10 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <button
           type="button"
           onClick={() => setActiveTab('locations')}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
             activeTab === 'locations'
-              ? 'bg-stone-900 text-white dark:bg-orange-600'
-              : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
           <Users className="w-4 h-4" />
@@ -339,10 +340,10 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <button
           type="button"
           onClick={() => setActiveTab('settings')}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
             activeTab === 'settings'
-              ? 'bg-stone-900 text-white dark:bg-orange-600'
-              : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
           <Sliders className="w-4 h-4" />
@@ -352,10 +353,10 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <button
           type="button"
           onClick={() => setActiveTab('hotspots')}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
             activeTab === 'hotspots'
-              ? 'bg-stone-900 text-white dark:bg-orange-600'
-              : 'text-stone-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
           <MapIcon className="w-4 h-4" />

@@ -12,15 +12,22 @@ export const OfflineIndicator: React.FC<Props> = ({ lang }) => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 sm:left-auto sm:right-6 sm:w-80 z-50 flex items-center gap-2.5 rounded-2xl bg-amber-500/95 backdrop-blur-md px-3.5 py-2.5 text-xs font-bold text-white shadow-xl border border-amber-400 animate-in fade-in duration-300">
-      <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-600 shrink-0">
-        <WifiOff className="w-4 h-4 text-white" />
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-20 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 flex items-center gap-3 rounded-2xl bg-[#1B2340] text-white px-4 py-3 text-sm font-semibold shadow-2xl border border-amber-400/50"
+    >
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
+        <WifiOff className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
       </div>
-      <div>
-        <p className="leading-tight">
+      <div className="min-w-0">
+        <p className="font-bold text-amber-200 text-xs uppercase tracking-wider">
+          {lang === 'ta' ? 'ஆஃப்லைன் நிலை' : 'Offline Mode'}
+        </p>
+        <p className="text-sm leading-snug text-slate-100">
           {lang === 'ta'
-            ? 'இணையமற்ற நிலை — சேமிக்கப்பட்ட தகவல்கள் காட்டப்படுகின்றன.'
-            : 'Offline Mode — Showing last cached thermal readings & relief spots.'}
+            ? 'கடைசியாக சேமிக்கப்பட்ட வெப்பத் தகவல்கள் காட்டப்படுகின்றன.'
+            : 'Showing last cached heat readings and relief spots.'}
         </p>
       </div>
     </div>

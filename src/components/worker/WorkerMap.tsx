@@ -6,14 +6,15 @@ import {
   Language,
   MapBaseStyle,
   ShadePredictionResponse,
+  RiskLevel,
 } from '../../types';
 import {
-  PRIMARY_AREAS,
   subscribeWeatherStatus,
   getWeatherStatus,
+  getChennaiCurrentHour,
   WeatherServiceStatus,
 } from '../../services/weather';
-import { PointWeatherReading } from '../../services/location';
+import { calculateDistanceKmExact, PointWeatherReading } from '../../services/location';
 import { fetchShadePrediction } from '../../services/intelligenceApi';
 import { attachBaseLayer } from '../../utils/mapTiles';
 import {
@@ -21,23 +22,28 @@ import {
   getNextChennaiMiddaySunDate,
   toLocalDateTimeInputValue,
 } from '../../utils/sunPreview';
-import { RISK_CONFIG } from '../../utils/heatIndex';
+import { getRiskRank } from '../../utils/heatIndex';
+import { getRiskHexFromHeatIndex, getRiskToken } from '../../theme/tokens';
 import {
-  Layers,
-  Locate,
-  ShieldCheck,
+  BottomSheet,
+  LayerControl,
+  LayerState,
+  RiskBadge,
+  TimeSlider,
+} from '../ui';
+import {
+  AlertTriangle,
+  ChevronRight,
+  Clock,
+  Droplets,
+  LocateFixed,
+  Navigation,
+  RefreshCw,
+  Route,
+  Search,
+  Thermometer,
   Wifi,
   WifiOff,
-  AlertTriangle,
-  Thermometer,
-  Droplets,
-  Clock,
-  X,
-  Map as MapIcon,
-  Satellite,
-  Sun,
-  Route,
-  RefreshCw,
 } from 'lucide-react';
 
 interface Props {
@@ -59,13 +65,118 @@ interface Props {
   onNavigateTab: (tab: 'nearby' | 'coolroute') => void;
 }
 
-const PRIMARY_AREA_IDS = new Set<string>(PRIMARY_AREAS.map((a) => a.id));
+function getZoneSnapshotAtHour(
+  zone: ZoneDetail,
+  sliderHour: number,
+  currentHour: number
+): { heatIndex: number; temp: number; humidity: number; risk: RiskLevel } {
+  const clampedNow = Math.max(6, Math.min(22, currentHour));
+  if (sliderHour !== clampedNow) {
+    const match = zone.hourly_readings.find((h) => h.hour_num === sliderHour);
+    if (match) {
+      return {
+        heatIndex: match.heat_index,
+        temp: match.temp,
+        humidity: match.humidity,
+        risk: match.risk,
+      };
+    }
+  }
+  return {
+    heatIndex: zone.current_reading.heat_index,
+    temp: zone.current_reading.temp,
+    humidity: zone.current_reading.humidity,
+    risk: zone.current_reading.risk,
+  };
+}
 
-function getHeatColor(hi: number): string {
-  if (hi < 32) return '#22c55e'; // Green LOW
-  if (hi < 36) return '#eab308'; // Yellow MODERATE
-  if (hi <= 41) return '#f97316'; // Orange HIGH
-  return '#ef4444'; // Red EXTREME
+function getUserSnapshotAtHour(
+  locationWeather: PointWeatherReading,
+  sliderHour: number,
+  currentHour: number
+): { heatIndex: number; temp: number; humidity: number; risk: RiskLevel } {
+  const clampedNow = Math.max(6, Math.min(22, currentHour));
+  if (sliderHour !== clampedNow) {
+    const match = locationWeather.hourly.find((h) => h.hour_num === sliderHour);
+    if (match) {
+      return {
+        heatIndex: match.heat_index,
+        temp: match.temp,
+        humidity: match.humidity,
+        risk: match.risk,
+      };
+    }
+  }
+  return {
+    heatIndex: locationWeather.heat_index,
+    temp: locationWeather.temp,
+    humidity: locationWeather.humidity,
+    risk: locationWeather.risk,
+  };
+}
+
+function findNearestShadeOrWater(
+  lat: number,
+  lng: number,
+  reliefPoints: ReliefPoint[]
+): { point: ReliefPoint; distanceKm: number } | null {
+  const candidates = reliefPoints.filter((rp) => rp.type === 'shade' || rp.type === 'water');
+  if (!candidates.length) return null;
+  let best = candidates[0];
+  let bestDist = calculateDistanceKmExact(lat, lng, best.lat, best.lng);
+  for (let i = 1; i < candidates.length; i++) {
+    const d = calculateDistanceKmExact(lat, lng, candidates[i].lat, candidates[i].lng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = candidates[i];
+    }
+  }
+  return { point: best, distanceKm: Math.round(bestDist * 10) / 10 };
+}
+
+/**
+ * Lightweight visual grid clustering for relief markers when zoomed out (zoom <= 12).
+ */
+function clusterReliefPoints(
+  points: ReliefPoint[],
+  zoom: number
+): Array<
+  | { kind: 'single'; point: ReliefPoint }
+  | { kind: 'cluster'; lat: number; lng: number; points: ReliefPoint[] }
+> {
+  if (zoom >= 13 || points.length <= 6) {
+    return points.map((point) => ({ kind: 'single', point }));
+  }
+
+  const cellSize = zoom <= 11 ? 0.032 : 0.02;
+  const buckets = new Map<string, ReliefPoint[]>();
+
+  points.forEach((p) => {
+    const key = `${Math.floor(p.lat / cellSize)}:${Math.floor(p.lng / cellSize)}`;
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.push(p);
+    } else {
+      buckets.set(key, [p]);
+    }
+  });
+
+  const out: Array<
+    | { kind: 'single'; point: ReliefPoint }
+    | { kind: 'cluster'; lat: number; lng: number; points: ReliefPoint[] }
+  > = [];
+
+  buckets.forEach((group) => {
+    if (group.length === 1) {
+      out.push({ kind: 'single', point: group[0] });
+    } else {
+      const avgLat = group.reduce((s, p) => s + p.lat, 0) / group.length;
+      const avgLng = group.reduce((s, p) => s + p.lng, 0) / group.length;
+      out.push({ kind: 'cluster', lat: avgLat, lng: avgLng, points: group });
+    }
+  });
+
+  return out;
 }
 
 export const WorkerMap: React.FC<Props> = ({
@@ -88,11 +199,23 @@ export const WorkerMap: React.FC<Props> = ({
   const shadeGroupRef = useRef<L.LayerGroup | null>(null);
   const layersGroupRef = useRef<L.LayerGroup | null>(null);
 
+  const currentChennaiHour = useMemo(
+    () => Math.max(6, Math.min(22, getChennaiCurrentHour())),
+    []
+  );
+
   const [mapStyle, setMapStyle] = useState<MapBaseStyle>('street');
-  const [showReliefPoints, setShowReliefPoints] = useState(true);
-  // Keep 5 area circles available as a toggle ("Show city areas"), off by default
-  const [showCityAreas, setShowCityAreas] = useState(false);
-  const [showShadeOverlay, setShowShadeOverlay] = useState(false);
+  const [layers, setLayers] = useState<LayerState>({
+    heatRisk: true,
+    shadePoints: true,
+    waterPoints: true,
+    coolingPoints: true,
+    shadeEstimate: false,
+  });
+  const [sliderHour, setSliderHour] = useState<number>(currentChennaiHour);
+  const [mapZoom, setMapZoom] = useState<number>(userCoords ? 15 : 12);
+  const [areaSearch, setAreaSearch] = useState<string>('');
+
   const initialSun = useMemo(() => getInitialSunDepartureState(), []);
   const [departureInput, setDepartureInput] = useState<string>(initialSun.departureInput);
   const [isAutoDaytimePreview, setIsAutoDaytimePreview] = useState<boolean>(
@@ -105,18 +228,44 @@ export const WorkerMap: React.FC<Props> = ({
 
   const [selectedZoneInfo, setSelectedZoneInfo] = useState<ZoneDetail | null>(null);
   const [showUserLocationCard, setShowUserLocationCard] = useState(false);
-
   const [weatherStatus, setWeatherStatus] = useState<WeatherServiceStatus>(getWeatherStatus);
 
   useEffect(() => {
     return subscribeWeatherStatus(setWeatherStatus);
   }, []);
 
+  const toggleLayer = (key: keyof LayerState) => {
+    setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const activeFocusCoords = useMemo(() => {
     if (userCoords) return userCoords;
     const z = zones.find((item) => item.id === selectedZoneId) || zones[0];
     return z ? { lat: z.lat, lng: z.lng } : { lat: 13.06, lng: 80.22 };
   }, [userCoords, zones, selectedZoneId]);
+
+  // Areas ranked by risk (then heat index) for desktop left side panel & search pill
+  const rankedZones = useMemo(() => {
+    const q = areaSearch.trim().toLowerCase();
+    return zones
+      .map((zone) => ({
+        zone,
+        snap: getZoneSnapshotAtHour(zone, sliderHour, currentChennaiHour),
+      }))
+      .filter(({ zone }) => {
+        if (!q) return true;
+        return (
+          zone.name.toLowerCase().includes(q) ||
+          zone.name_ta.toLowerCase().includes(q) ||
+          String(zone.ward_no).includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const rankDiff = getRiskRank(b.snap.risk) - getRiskRank(a.snap.risk);
+        if (rankDiff !== 0) return rankDiff;
+        return b.snap.heatIndex - a.snap.heatIndex;
+      });
+  }, [zones, sliderHour, currentChennaiHour, areaSearch]);
 
   // Initialize Leaflet map
   useEffect(() => {
@@ -127,16 +276,18 @@ export const WorkerMap: React.FC<Props> = ({
       zoom: userCoords ? 15 : 12,
       minZoom: 10,
       maxZoom: 19,
-      zoomControl: true,
+      zoomControl: false,
     });
 
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
     baseTileLayerRef.current = attachBaseLayer(map, null, 'street');
+    shadeGroupRef.current = L.layerGroup().addTo(map);
+    layersGroupRef.current = L.layerGroup().addTo(map);
 
-    const shadeGroup = L.layerGroup().addTo(map);
-    shadeGroupRef.current = shadeGroup;
-
-    const layerGroup = L.layerGroup().addTo(map);
-    layersGroupRef.current = layerGroup;
+    map.on('zoomend', () => {
+      setMapZoom(map.getZoom());
+    });
 
     mapInstanceRef.current = map;
 
@@ -149,16 +300,16 @@ export const WorkerMap: React.FC<Props> = ({
     };
   }, []);
 
-  // Switch Street <-> Hybrid Satellite tile layer seamlessly while keeping all overlays and markers intact
+  // Switch Street <-> Satellite tile layer
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
     baseTileLayerRef.current = attachBaseLayer(map, baseTileLayerRef.current, mapStyle);
   }, [mapStyle]);
 
-  // Fetch Shade Prediction overlay whenever enabled or departure time / focus center changes
+  // Fetch Shade Prediction overlay when enabled
   useEffect(() => {
-    if (!showShadeOverlay) {
+    if (!layers.shadeEstimate) {
       setShadeError(null);
       return;
     }
@@ -179,39 +330,26 @@ export const WorkerMap: React.FC<Props> = ({
       departureTimeIso: iso,
       signal: controller.signal,
     })
-      .then((res) => {
-        setShadeData(res);
-      })
+      .then((res) => setShadeData(res))
       .catch((err) => {
         if (err?.name === 'AbortError') return;
         setShadeError(err?.message || 'Unable to compute shade overlay.');
       })
-      .finally(() => {
-        setShadeLoading(false);
-      });
+      .finally(() => setShadeLoading(false));
 
     return () => controller.abort();
-  }, [showShadeOverlay, departureInput, activeFocusCoords.lat, activeFocusCoords.lng]);
+  }, [layers.shadeEstimate, departureInput, activeFocusCoords.lat, activeFocusCoords.lng]);
 
-  // Render Shade Prediction polygons, tree canopies, and shaded vs sunny road segments
+  // Render Shade Estimate polygons, canopies & road segments
   useEffect(() => {
     const map = mapInstanceRef.current;
     const shadeGroup = shadeGroupRef.current;
     if (!map || !shadeGroup) return;
 
     shadeGroup.clearLayers();
-    if (!showShadeOverlay || !shadeData) return;
+    if (!layers.shadeEstimate || !shadeData) return;
 
-    // 1. Estimated building shadows (distinct translucent slate/indigo dashed polygons)
     shadeData.buildingShadows.forEach((poly) => {
-      const sourceLabel =
-        poly.source === 'footprint-inferred'
-          ? 'inferred baseline footprint (8–12m)'
-          : poly.source === 'measured-height'
-            ? 'OSM explicit height'
-            : poly.source === 'levels-estimated'
-              ? 'OSM building levels'
-              : 'tree canopy';
       const polygon = L.polygon(poly.coordinates, {
         color: '#312e81',
         fillColor: '#1e1b4b',
@@ -220,75 +358,46 @@ export const WorkerMap: React.FC<Props> = ({
         dashArray: '3 3',
       });
       polygon.bindPopup(
-        `<div style="font-family:sans-serif;min-width:170px;">
-          <div style="font-size:10px;font-weight:800;color:#4338ca;text-transform:uppercase;">Estimated Building Shadow</div>
-          <div style="font-size:12px;margin-top:3px;">Height source: <b>${sourceLabel}</b> (~${poly.heightMeters}m)</div>
-          <div style="font-size:10px;color:#57534e;margin-top:3px;">Calculated from SunCalc solar geometry — estimate only.</div>
+        `<div style="min-width:170px;">
+          <div style="font-size:11px;font-weight:800;color:#4338ca;text-transform:uppercase;">Estimated Building Shadow</div>
+          <div style="font-size:12px;margin-top:4px;">~${poly.heightMeters}m height · SunCalc estimate</div>
         </div>`
       );
       shadeGroup.addLayer(polygon);
     });
 
-    // 2. OSM Tree, Park, Forest/Meadow & Verified Relief Shade canopies
     shadeData.treeCanopies.forEach((tree) => {
       const isRelief = tree.source === 'relief-shade';
-      const isForestOrMeadow = tree.source === 'osm-forest' || tree.source === 'osm-meadow';
-      const stroke = isRelief ? '#0f766e' : isForestOrMeadow ? '#166534' : '#15803d';
-      const fill = isRelief ? '#14b8a6' : isForestOrMeadow ? '#16a34a' : '#22c55e';
-      const sourceLabel =
-        tree.source === 'relief-shade'
-          ? 'Verified Relief Shade Buffer'
-          : tree.source === 'osm-forest'
-            ? 'OSM Forest / Wood'
-            : tree.source === 'osm-meadow'
-              ? 'OSM Meadow / Green Zone'
-              : tree.source === 'osm-park'
-                ? 'OSM Park / Garden'
-                : 'OSM Tree';
+      const stroke = isRelief ? '#0f766e' : '#15803d';
+      const fill = isRelief ? '#14b8a6' : '#16a34a';
       const canopy = L.circle([tree.lat, tree.lng], {
         radius: tree.radiusMeters,
         color: stroke,
         fillColor: fill,
-        fillOpacity: isRelief ? 0.22 : 0.28,
+        fillOpacity: 0.25,
         weight: 1,
         dashArray: '2 4',
       });
-      canopy.bindPopup(
-        `<div style="font-family:sans-serif;min-width:165px;">
-          <div style="font-size:10px;font-weight:800;color:${stroke};text-transform:uppercase;">Estimated Canopy (${sourceLabel})</div>
-          <div style="font-size:11px;color:#44403c;margin-top:2px;">Mapped shade radius ~${tree.radiusMeters}m (estimate)</div>
-        </div>`
-      );
       shadeGroup.addLayer(canopy);
     });
 
-    // 3. Road segment shade estimates (shaded = teal, partial = amber, sunny = red-orange)
     shadeData.roadSegments.forEach((seg) => {
       const segColor =
         seg.classification === 'shaded'
           ? '#0f766e'
           : seg.classification === 'partial'
             ? '#d97706'
-            : '#ef4444';
+            : '#dc2626';
       const polyline = L.polyline(seg.coordinates, {
         color: segColor,
         weight: seg.classification === 'shaded' ? 5 : 3.5,
         opacity: 0.85,
       });
-      polyline.bindPopup(
-        `<div style="font-family:sans-serif;min-width:180px;">
-          <div style="font-size:10px;font-weight:800;color:${segColor};text-transform:uppercase;">
-            Estimated Road Shade: ${seg.classification.toUpperCase()} (${Math.round(seg.shadeScore * 100)}%)
-          </div>
-          <div style="font-size:11px;color:#44403c;margin-top:3px;">${seg.basis}</div>
-          <div style="font-size:10px;color:#78716c;margin-top:3px;">Estimate based on solar angle & available OSM tags, not guaranteed.</div>
-        </div>`
-      );
       shadeGroup.addLayer(polyline);
     });
-  }, [showShadeOverlay, shadeData]);
+  }, [layers.shadeEstimate, shadeData]);
 
-  // Render single 500m user circle + center heat index label + "You are here" dot, optional 5 city area circles, and relief points
+  // Render Heat Risk Area Circles, User Position Circle, and Clustered Relief Points
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layerGroup = layersGroupRef.current;
@@ -296,72 +405,84 @@ export const WorkerMap: React.FC<Props> = ({
 
     layerGroup.clearLayers();
 
-    // 1. Optional 5 City Area Circles ("Show city areas" toggle, off by default)
-    if (showCityAreas) {
-      const fiveAreas = zones.filter((z) => PRIMARY_AREA_IDS.has(z.id));
-      fiveAreas.forEach((zone) => {
-        const hi = zone.current_reading.heat_index;
-        const circleColor = getHeatColor(hi);
-        const isSelected = zone.id === selectedZoneId;
+    // 1. Heat Risk Area Circles (live-updated by TimeSlider)
+    if (layers.heatRisk) {
+      zones.forEach((zone) => {
+        const snap = getZoneSnapshotAtHour(zone, sliderHour, currentChennaiHour);
+        const circleColor = getRiskHexFromHeatIndex(snap.heatIndex);
+        const isSelected = zone.id === selectedZoneId && !userCoords;
 
         const circle = L.circle([zone.lat, zone.lng], {
           color: circleColor,
           fillColor: circleColor,
-          fillOpacity: isSelected ? 0.38 : 0.25,
+          fillOpacity: isSelected ? 0.34 : 0.22,
           weight: isSelected ? 3 : 2,
-          radius: 1400,
+          radius: 1350,
         });
 
+        const labelText = lang === 'ta' ? zone.name_ta : zone.name;
         const markerHtml = `
           <div style="
-            background-color: ${circleColor};
-            color: white;
-            font-weight: 900;
-            font-size: 11px;
+            background-color: #1B2340;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 12px;
             border-radius: 9999px;
-            padding: 3px 8px;
-            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
-            border: 2px solid white;
-            text-align: center;
+            padding: 4px 10px 4px 6px;
+            box-shadow: 0 4px 12px rgba(27,35,64,0.38);
+            border: 2px solid ${circleColor};
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             white-space: nowrap;
             cursor: pointer;
           ">
-            ${zone.name}: ${Math.round(hi)}°C
+            <span style="
+              background:${circleColor};
+              color:#ffffff;
+              font-weight:900;
+              border-radius:9999px;
+              padding: 1px 6px;
+              font-size: 11px;
+            ">${Math.round(snap.heatIndex)}°</span>
+            <span>${labelText}</span>
           </div>
         `;
 
         const zoneIcon = L.divIcon({
           className: 'custom-heat-pin',
           html: markerHtml,
-          iconSize: [94, 24],
-          iconAnchor: [47, 12],
+          iconSize: [120, 28],
+          iconAnchor: [60, 14],
         });
 
         const marker = L.marker([zone.lat, zone.lng], { icon: zoneIcon });
 
-        const handleClick = () => {
+        const handleSelect = () => {
           onSelectZone(zone.id);
           setShowUserLocationCard(false);
           setSelectedZoneInfo(zone);
+          map.flyTo([zone.lat, zone.lng], Math.max(map.getZoom(), 13), { duration: 0.45 });
         };
 
-        circle.on('click', handleClick);
-        marker.on('click', handleClick);
+        circle.on('click', handleSelect);
+        marker.on('click', handleSelect);
 
         layerGroup.addLayer(circle);
         layerGroup.addLayer(marker);
       });
     }
 
-    // 2. ONE 500m circle at the user's exact position + center Heat Index label + "You are here" marker
+    // 2. User Position — Single clear 500m circle with Heat Index label
     if (userCoords && locationWeather) {
-      const circleColor = getHeatColor(locationWeather.heat_index);
-      const roundedHI = Math.round(locationWeather.heat_index);
+      const userSnap = getUserSnapshotAtHour(locationWeather, sliderHour, currentChennaiHour);
+      const circleColor = getRiskHexFromHeatIndex(userSnap.heatIndex);
+      const roundedHI = Math.round(userSnap.heatIndex);
 
       const userCircle = L.circle([userCoords.lat, userCoords.lng], {
         color: circleColor,
         fillColor: circleColor,
-        fillOpacity: 0.35,
+        fillOpacity: 0.3,
         weight: 3,
         radius: 500,
       });
@@ -377,41 +498,27 @@ export const WorkerMap: React.FC<Props> = ({
       const centerOverlayHtml = `
         <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);cursor:pointer;">
           <div style="
-            background-color: #1c1917;
-            color: #ffffff;
-            font-size: 10px;
-            font-weight: 800;
-            padding: 2px 7px;
-            border-radius: 9999px;
-            border: 1.5px solid #ffffff;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-            white-space: nowrap;
-            margin-bottom: 4px;
+            background:#1B2340;
+            color:#ffffff;
+            font-size:11px;
+            font-weight:800;
+            padding:3px 9px;
+            border-radius:9999px;
+            border:2px solid #ffffff;
+            box-shadow:0 3px 10px rgba(0,0,0,0.35);
+            white-space:nowrap;
+            margin-bottom:4px;
           ">
-            ${lang === 'ta' ? 'நீங்கள் இங்கே' : 'You are here'}
+            ${lang === 'ta' ? 'நீங்கள் இங்கே' : 'You'} · ${roundedHI}°C
           </div>
           <div style="
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background-color: #2563eb;
-            border: 2px solid #ffffff;
-            box-shadow: 0 0 8px rgba(37,99,235,0.85);
-            margin-bottom: 4px;
+            width:14px;
+            height:14px;
+            border-radius:50%;
+            background:${circleColor};
+            border:3px solid #ffffff;
+            box-shadow:0 0 0 4px rgba(27,35,64,0.28);
           "></div>
-          <div style="
-            background-color: ${circleColor};
-            color: #ffffff;
-            font-size: 13px;
-            font-weight: 900;
-            padding: 2px 9px;
-            border-radius: 9999px;
-            border: 2px solid #ffffff;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.35);
-            white-space: nowrap;
-          ">
-            ${roundedHI}°
-          </div>
         </div>
       `;
 
@@ -428,140 +535,175 @@ export const WorkerMap: React.FC<Props> = ({
       });
       centerMarker.on('click', handleTapCircle);
       layerGroup.addLayer(centerMarker);
-    } else if (userCoords) {
-      const dotIcon = L.divIcon({
-        className: 'you-are-here-dot',
-        html: `
-          <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-            <div style="background:#1c1917;color:white;font-size:10px;font-weight:800;padding:2px 7px;border-radius:9999px;border:1.5px solid white;margin-bottom:3px;white-space:nowrap;">
-              ${lang === 'ta' ? 'நீங்கள் இங்கே' : 'You are here'}
-            </div>
-            <div style="width:10px;height:10px;border-radius:50%;background:#2563eb;border:2px solid white;box-shadow:0 0 8px #2563eb;"></div>
-          </div>
-        `,
-        iconSize: [20, 20],
-        iconAnchor: [10, 10],
-      });
-      layerGroup.addLayer(L.marker([userCoords.lat, userCoords.lng], { icon: dotIcon }));
     }
 
-    // 3. Draw Verified Relief Points (Water, Shade, Cooling)
-    if (showReliefPoints) {
-      reliefPoints.forEach((rp) => {
-        let iconSymbol = '💧';
-        let bgColor = '#0284c7';
-        if (rp.type === 'shade') {
-          iconSymbol = '☂️';
-          bgColor = '#16a34a';
-        } else if (rp.type === 'cooling') {
-          iconSymbol = '❄️';
-          bgColor = '#7c3aed';
-        }
+    // 3. Relief Points filtered by independent layer toggles + zoom clustering
+    const visibleRelief = reliefPoints.filter((rp) => {
+      if (rp.type === 'shade') return layers.shadePoints;
+      if (rp.type === 'water') return layers.waterPoints;
+      if (rp.type === 'cooling') return layers.coolingPoints;
+      return false;
+    });
 
-        const pointIconHtml = `
-          <div style="
-            background-color: ${bgColor};
-            color: white;
-            font-size: 13px;
-            width: 26px;
-            height: 26px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
-            border: 2px solid white;
-            cursor: pointer;
-          ">
-            ${iconSymbol}
-          </div>
-        `;
+    const clustered = clusterReliefPoints(visibleRelief, mapZoom);
 
-        const pointIcon = L.divIcon({
-          className: 'relief-pin',
-          html: pointIconHtml,
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
+    clustered.forEach((item) => {
+      if (item.kind === 'cluster') {
+        const clusterIcon = L.divIcon({
+          className: 'relief-cluster-pin',
+          html: `
+            <div style="
+              background:#1B2340;
+              color:#ffffff;
+              width:34px;
+              height:34px;
+              border-radius:9999px;
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              font-size:12px;
+              font-weight:800;
+              border:2.5px solid #ffffff;
+              box-shadow:0 4px 12px rgba(27,35,64,0.4);
+              cursor:pointer;
+            ">
+              +${item.points.length}
+            </div>
+          `,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
         });
+        const marker = L.marker([item.lat, item.lng], { icon: clusterIcon });
+        marker.on('click', () => {
+          map.flyTo([item.lat, item.lng], Math.min(16, map.getZoom() + 2), { duration: 0.4 });
+        });
+        layerGroup.addLayer(marker);
+        return;
+      }
 
-        const pointMarker = L.marker([rp.lat, rp.lng], { icon: pointIcon });
+      const rp = item.point;
+      const bgColor =
+        rp.type === 'shade' ? '#16A34A' : rp.type === 'cooling' ? '#4F46E5' : '#0284C7';
+      const svgIcon =
+        rp.type === 'shade'
+          ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10.06 10.06 1 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/></svg>'
+          : rp.type === 'cooling'
+            ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/></svg>'
+            : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
 
-        const popupContent = `
-          <div style="font-family: sans-serif; min-width: 190px;">
-            <div style="font-size:10px;font-weight:800;color:#15803d;text-transform:uppercase;margin-bottom:2px;">
-              ${rp.verified ? 'Verified Relief Point' : 'Community Relief Point'}
-            </div>
-            <b style="font-size: 13px; color: #1c1917;">${lang === 'ta' ? rp.name_ta : rp.name}</b>
-            <p style="font-size: 11px; color: #57534e; margin: 3px 0 6px 0;">${lang === 'ta' ? rp.address_ta : rp.address}</p>
-            <div style="display: flex; gap: 4px; margin-bottom: 6px;">
-              <span style="background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold;">
-                ${rp.type.toUpperCase()}
-              </span>
-              <span style="background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 4px; font-size: 10px;">
-                Cap: ${rp.capacity}
-              </span>
-            </div>
-            <a 
-              href="https://www.google.com/maps/dir/?api=1&destination=${rp.lat},${rp.lng}" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              style="display: block; text-align: center; background: #ea580c; color: white; padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; text-decoration: none;"
-            >
-              Directions ➔
-            </a>
-          </div>
-        `;
-        pointMarker.bindPopup(popupContent);
-        layerGroup.addLayer(pointMarker);
+      const pointIcon = L.divIcon({
+        className: 'relief-pin',
+        html: `
+          <div style="
+            background:${bgColor};
+            width:28px;
+            height:28px;
+            border-radius:9999px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            box-shadow:0 3px 8px rgba(0,0,0,0.35);
+            border:2px solid #ffffff;
+            cursor:pointer;
+          ">${svgIcon}</div>
+        `,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
       });
-    }
-  }, [zones, reliefPoints, selectedZoneId, showReliefPoints, showCityAreas, userCoords, locationWeather, lang, onSelectZone]);
 
-  // Center map appropriately when userCoords, shade overlay focus, or city area changes
+      const pointMarker = L.marker([rp.lat, rp.lng], { icon: pointIcon });
+      pointMarker.bindPopup(`
+        <div style="min-width:200px;">
+          <div style="font-size:11px;font-weight:800;color:${bgColor};text-transform:uppercase;">
+            ${rp.type} · ${rp.verified ? 'GCC Verified' : 'Community'}
+          </div>
+          <div style="font-size:14px;font-weight:800;color:#1B2340;margin-top:3px;">
+            ${lang === 'ta' ? rp.name_ta : rp.name}
+          </div>
+          <p style="font-size:12px;color:#475569;margin:4px 0 8px 0;">
+            ${lang === 'ta' ? rp.address_ta : rp.address}
+          </p>
+          <a
+            href="https://www.google.com/maps/dir/?api=1&destination=${rp.lat},${rp.lng}"
+            target="_blank"
+            rel="noopener noreferrer"
+            style="display:block;text-align:center;background:#1B2340;color:#ffffff;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:800;text-decoration:none;"
+          >
+            ${lang === 'ta' ? 'வழி காட்டுக' : 'Get Directions'} →
+          </a>
+        </div>
+      `);
+      layerGroup.addLayer(pointMarker);
+    });
+  }, [
+    zones,
+    reliefPoints,
+    selectedZoneId,
+    layers,
+    sliderHour,
+    currentChennaiHour,
+    mapZoom,
+    userCoords,
+    locationWeather,
+    lang,
+    onSelectZone,
+  ]);
+
+  // Center map on GPS or selected zone changes
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
     if (userCoords) {
-      map.setView([userCoords.lat, userCoords.lng], showShadeOverlay ? 16 : 15, { animate: true });
+      map.setView([userCoords.lat, userCoords.lng], layers.shadeEstimate ? 16 : 15, {
+        animate: true,
+      });
       setSelectedZoneInfo(null);
       return;
     }
 
     setShowUserLocationCard(false);
-    if (showShadeOverlay) {
+    if (layers.shadeEstimate) {
       const zone = zones.find((z) => z.id === selectedZoneId);
       if (zone) {
         map.setView([zone.lat, zone.lng], 16, { animate: true });
       }
-    } else if (showCityAreas) {
-      const zone = zones.find((z) => z.id === selectedZoneId);
-      if (zone) {
-        map.setView([zone.lat, zone.lng], 12, { animate: true });
-      }
     }
-  }, [userCoords, selectedZoneId, zones, showCityAreas, showShadeOverlay]);
+  }, [userCoords, selectedZoneId, zones, layers.shadeEstimate]);
 
   const effectiveIsLive =
-    userCoords && locationWeatherStatus
-      ? locationWeatherStatus.isLive
-      : weatherStatus.isLive;
+    userCoords && locationWeatherStatus ? locationWeatherStatus.isLive : weatherStatus.isLive;
   const effectiveBadgeText =
     userCoords && locationWeatherStatus
       ? locationWeatherStatus.isLive
-        ? `Live • ${locationWeatherStatus.updatedTimeStr}`
+        ? `Live · ${locationWeatherStatus.updatedTimeStr}`
         : 'Offline'
       : weatherStatus.isLive
-        ? weatherStatus.badge || 'Live'
+        ? `Live${weatherStatus.lastUpdatedTimeStr ? ` · ${weatherStatus.lastUpdatedTimeStr}` : ''}`
         : 'Offline';
 
+  const userSnapshot = locationWeather
+    ? getUserSnapshotAtHour(locationWeather, sliderHour, currentChennaiHour)
+    : null;
   const userSaferHours = locationWeather
     ? locationWeather.hourly
         .filter((h) => h.hour_num >= 6 && h.hour_num <= 22 && h.heat_index < 33)
         .map((h) => h.hour)
     : [];
 
-  const userRiskConfig = locationWeather ? RISK_CONFIG[locationWeather.risk] : null;
+  const activeZoneSheetSnap = selectedZoneInfo
+    ? getZoneSnapshotAtHour(selectedZoneInfo, sliderHour, currentChennaiHour)
+    : null;
+
+  const nearestForSheet = useMemo(() => {
+    if (showUserLocationCard && userCoords) {
+      return findNearestShadeOrWater(userCoords.lat, userCoords.lng, reliefPoints);
+    }
+    if (selectedZoneInfo) {
+      return findNearestShadeOrWater(selectedZoneInfo.lat, selectedZoneInfo.lng, reliefPoints);
+    }
+    return null;
+  }, [showUserLocationCard, userCoords, selectedZoneInfo, reliefPoints]);
 
   const setPresetTime = (offsetMinutes: number | 'noon') => {
     setIsAutoDaytimePreview(false);
@@ -574,420 +716,481 @@ export const WorkerMap: React.FC<Props> = ({
     setDepartureInput(toLocalDateTimeInputValue(base));
   };
 
+  const focusZoneFromPanel = (zone: ZoneDetail) => {
+    onSelectZone(zone.id);
+    setShowUserLocationCard(false);
+    setSelectedZoneInfo(zone);
+    mapInstanceRef.current?.flyTo([zone.lat, zone.lng], 13, { duration: 0.45 });
+  };
+
+  const sheetOpen = Boolean(
+    (showUserLocationCard && userCoords && locationWeather && userSnapshot) ||
+      (selectedZoneInfo && activeZoneSheetSnap)
+  );
+
   return (
-    <div className="relative w-full h-[calc(100vh-120px)] sm:h-[calc(100vh-130px)] bg-stone-100 dark:bg-stone-900 pb-16">
-      {/* Map Element */}
-      <div ref={mapContainerRef} className="w-full h-full z-0" />
-
-      {/* Top-Right Controls: Live Badge, Street/Satellite Toggle, Shade Prediction, City Areas, Relief Spots & GPS */}
-      <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-1.5 max-w-[215px]">
-        {/* Live / Offline Badge */}
-        <div
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold shadow-md border backdrop-blur-md ${
-            effectiveIsLive
-              ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/50'
-              : 'bg-amber-950/90 text-amber-300 border-amber-500/50'
-          }`}
-        >
-          {effectiveIsLive ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-          <span>{effectiveBadgeText}</span>
-        </div>
-
-        {/* Street | Satellite Base Map Toggle */}
-        <div className="inline-flex items-center rounded-xl bg-white/95 dark:bg-stone-900/95 p-1 shadow-md border border-stone-200 dark:border-stone-700 backdrop-blur-md">
-          <button
-            type="button"
-            onClick={() => setMapStyle('street')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
-              mapStyle === 'street'
-                ? 'bg-orange-600 text-white shadow-xs'
-                : 'text-stone-700 dark:text-stone-300'
-            }`}
-          >
-            <MapIcon className="w-3.5 h-3.5" />
-            <span>{lang === 'ta' ? 'தெரு' : 'Street'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMapStyle('satellite')}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
-              mapStyle === 'satellite'
-                ? 'bg-orange-600 text-white shadow-xs'
-                : 'text-stone-700 dark:text-stone-300'
-            }`}
-          >
-            <Satellite className="w-3.5 h-3.5" />
-            <span>{lang === 'ta' ? 'செயற்கைக்கோள்' : 'Satellite'}</span>
-          </button>
-        </div>
-
-        {/* Shade Prediction Overlay Toggle */}
-        <button
-          type="button"
-          onClick={() => setShowShadeOverlay((v) => !v)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shadow-md transition cursor-pointer backdrop-blur-md whitespace-nowrap ${
-            showShadeOverlay
-              ? 'bg-indigo-600 text-white border border-indigo-400'
-              : 'bg-white/95 dark:bg-stone-900/95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700'
-          }`}
-        >
-          <Sun className="w-4 h-4 shrink-0" />
-          <span>{lang === 'ta' ? 'நிழல் கணிப்பு' : 'Shade Estimate'}</span>
-        </button>
-
-        {/* Toggle: Show city areas (5 area circles, OFF by default) */}
-        <button
-          type="button"
-          onClick={() => setShowCityAreas((v) => !v)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shadow-md transition cursor-pointer backdrop-blur-md whitespace-nowrap ${
-            showCityAreas
-              ? 'bg-orange-600 text-white border border-orange-500'
-              : 'bg-white/95 dark:bg-stone-900/95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700'
-          }`}
-        >
-          <Layers className="w-4 h-4 shrink-0" />
-          <span>{lang === 'ta' ? 'நகரப் பகுதிகளைக் காட்டு' : 'Show city areas'}</span>
-        </button>
-
-        {/* Toggle Relief Points Overlay */}
-        <button
-          type="button"
-          onClick={() => setShowReliefPoints((v) => !v)}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold shadow-md transition cursor-pointer backdrop-blur-md whitespace-nowrap ${
-            showReliefPoints
-              ? 'bg-stone-900 text-white border border-stone-700'
-              : 'bg-white/95 dark:bg-stone-900/95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700'
-          }`}
-        >
-          <Layers className="w-4 h-4 text-orange-400 shrink-0" />
-          <span>{showReliefPoints ? 'Hide Relief Spots' : 'Show Relief Spots'}</span>
-        </button>
-
-        {/* Use my location */}
-        <button
-          type="button"
-          onClick={onLocateMe}
-          disabled={isLocating}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 dark:bg-stone-900/95 text-stone-800 dark:text-stone-100 text-xs font-bold shadow-md border border-stone-200 dark:border-stone-800 hover:bg-stone-50 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
-          title="Use my location"
-        >
-          <Locate className={`w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 ${isLocating ? 'animate-spin' : ''}`} />
-          <span>
-            {isLocating
-              ? lang === 'ta' ? 'தேடுகிறது...' : 'Locating...'
-              : lang === 'ta' ? 'என் இருப்பிடம்' : 'Use my location'}
-          </span>
-        </button>
-
-        {/* Launch CoolRoute */}
-        <button
-          type="button"
-          onClick={() => onNavigateTab('coolroute')}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition cursor-pointer whitespace-nowrap"
-        >
-          <Route className="w-4 h-4 shrink-0" />
-          <span>{lang === 'ta' ? 'குளிர் வழி (CoolRoute)' : 'Plan CoolRoute'}</span>
-        </button>
-      </div>
-
-      {/* Top-Left Legend + Shade Departure Time Controls */}
-      <div className="absolute top-3 left-3 z-10 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl shadow-lg border border-stone-200 dark:border-stone-800 text-[11px] max-w-[250px] space-y-2">
-        <div>
-          <span className="font-extrabold text-stone-900 dark:text-stone-100 block mb-1">
-            {lang === 'ta' ? 'வெப்பக் குறியீடு (அளவீடு)' : 'Heat Index & Verified Spots'}
-          </span>
-          <div className="grid grid-cols-3 gap-1 text-[10px] text-stone-700 dark:text-stone-300 tabular-nums">
-            <div className="flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e] shrink-0" />
-              <span>&lt;33°</span>
+    <div className="relative w-full h-full flex overflow-hidden bg-[var(--hg-bg)]">
+      {/* Desktop Left Side Panel: Risk-Ranked Chennai Areas */}
+      <aside
+        aria-label={lang === 'ta' ? 'ஆபத்து வாரியாக பகுதிகள்' : 'Areas ranked by heat risk'}
+        className="hidden lg:flex flex-col w-80 xl:w-96 shrink-0 border-r border-[var(--hg-border)] bg-[var(--hg-surface)] z-20"
+      >
+        <div className="p-4 border-b border-[var(--hg-border)] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-[var(--hg-text)]">
+                {lang === 'ta' ? 'சென்னை வெப்பப் பகுதிகள்' : 'Chennai Heat Areas'}
+              </h2>
+              <p className="text-xs text-[var(--hg-text-muted)]">
+                {lang === 'ta'
+                  ? `ஆபத்து வாரியாக · ${String(sliderHour).padStart(2, '0')}:00`
+                  : `Ranked by risk · ${String(sliderHour).padStart(2, '0')}:00`}
+              </p>
             </div>
-            <div className="flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] shrink-0" />
-              <span>33–41°</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444] shrink-0" />
-              <span>&gt;41°</span>
-            </div>
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                effectiveIsLive
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+              }`}
+            >
+              {effectiveIsLive ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+              <span>{effectiveIsLive ? 'Live' : 'Offline'}</span>
+            </span>
           </div>
-          <div className="mt-1 text-[10px] text-stone-500 dark:text-stone-400">
-            ☂️ Shade · 💧 Water · ❄️ Cooling (GCC Static)
+
+          <div className="relative">
+            <Search
+              className="w-4 h-4 text-[var(--hg-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              strokeWidth={1.75}
+            />
+            <input
+              type="text"
+              value={areaSearch}
+              onChange={(e) => setAreaSearch(e.target.value)}
+              placeholder={lang === 'ta' ? 'பகுதி அல்லது வார்டு தேடு...' : 'Filter area or ward...'}
+              aria-label={lang === 'ta' ? 'பகுதி தேடு' : 'Filter Chennai area'}
+              className="w-full min-h-[48px] pl-10 pr-4 rounded-xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm text-[var(--hg-text)] placeholder:text-[var(--hg-text-muted)]"
+            />
           </div>
         </div>
 
-        {/* Shade Prediction Controls & Honest Reliability Readout */}
-        {showShadeOverlay && (
-          <div className="pt-2 border-t border-stone-200 dark:border-stone-800 space-y-2">
-            <div className="flex items-center justify-between gap-1">
-              <span className="font-extrabold text-indigo-700 dark:text-indigo-300">
-                Estimated Shade (SunCalc)
-              </span>
-              {shadeLoading && <RefreshCw className="w-3 h-3 animate-spin text-indigo-500" />}
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="worker-map-departure"
-                className="text-[10px] font-bold text-stone-500 dark:text-stone-400 block"
+        <div className="flex-1 overflow-y-auto p-3 space-y-2 pb-24 scrollbar-thin">
+          {rankedZones.map(({ zone, snap }) => {
+            const isSelected = selectedZoneId === zone.id && !userCoords;
+            const token = getRiskToken(snap.risk);
+            return (
+              <button
+                key={zone.id}
+                type="button"
+                onClick={() => focusZoneFromPanel(zone)}
+                className={`w-full min-h-[72px] p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-3 ${token.borderAccentClass} ${
+                  isSelected
+                    ? 'bg-[#1B2340] text-white border-[#1B2340] dark:bg-white/12 dark:border-amber-400/60 shadow-sm'
+                    : 'bg-[var(--hg-surface)] border-[var(--hg-border)] hover:bg-[var(--hg-surface-muted)] text-[var(--hg-text)]'
+                }`}
               >
-                Departure Time
-              </label>
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-extrabold truncate">
+                    {lang === 'ta' ? zone.name_ta : zone.name}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <RiskBadge risk={snap.risk} lang={lang} compact onDarkHero={isSelected} />
+                    <span
+                      className={`text-xs tabular-nums ${
+                        isSelected ? 'text-slate-200' : 'text-[var(--hg-text-muted)]'
+                      }`}
+                    >
+                      Ward {zone.ward_no}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                  <div className="text-right">
+                    <span className="text-xl font-extrabold block leading-none">
+                      {Math.round(snap.heatIndex)}°
+                    </span>
+                    <span
+                      className={`text-[11px] ${
+                        isSelected ? 'text-slate-300' : 'text-[var(--hg-text-muted)]'
+                      }`}
+                    >
+                      {snap.temp}° · {snap.humidity}%
+                    </span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 opacity-60" strokeWidth={1.75} />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </aside>
+
+      {/* FULL-SCREEN LIVE MAP STAGE */}
+      <div className="relative flex-1 h-full">
+        <div ref={mapContainerRef} className="w-full h-full z-0" />
+
+        {/* Floating Top Search / Area Pill + GPS Button (Mobile & Tablet; quick jump on Desktop) */}
+        <div className="absolute top-3 left-3 right-3 lg:left-4 lg:right-auto lg:w-[420px] z-10 flex items-center gap-2">
+          <div className="hg-glass rounded-full px-3.5 py-1 flex items-center gap-2 flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[var(--hg-text-muted)] shrink-0" strokeWidth={1.75} />
+            <label htmlFor="map-area-pill-select" className="sr-only">
+              {lang === 'ta' ? 'பகுதியைத் தேர்ந்தெடு' : 'Jump to Chennai area'}
+            </label>
+            <select
+              id="map-area-pill-select"
+              value={userCoords ? '__gps__' : selectedZoneId}
+              onChange={(e) => {
+                if (e.target.value === '__gps__') return;
+                const found = zones.find((z) => z.id === e.target.value);
+                if (found) focusZoneFromPanel(found);
+              }}
+              className="w-full min-h-[44px] bg-transparent text-sm font-bold text-[var(--hg-text)] focus:outline-none cursor-pointer truncate"
+            >
+              {userCoords && (
+                <option value="__gps__" className="bg-[var(--hg-surface)] text-[var(--hg-text)]">
+                  {lang === 'ta' ? 'உங்கள் இருப்பிடம் (GPS)' : 'Your location (GPS)'}
+                </option>
+              )}
+              {zones.map((z) => (
+                <option
+                  key={z.id}
+                  value={z.id}
+                  className="bg-[var(--hg-surface)] text-[var(--hg-text)]"
+                >
+                  {lang === 'ta' ? z.name_ta : z.name} (Ward {z.ward_no})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={onLocateMe}
+            disabled={isLocating}
+            aria-label={lang === 'ta' ? 'என் இருப்பிடம்' : 'Use my location'}
+            title={lang === 'ta' ? 'என் இருப்பிடம்' : 'Use my location'}
+            className="hg-glass min-h-[48px] min-w-[48px] px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-sm font-extrabold text-[var(--hg-text)] hover:bg-[var(--hg-surface)] transition cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <LocateFixed
+              className={`w-5 h-5 text-sky-600 dark:text-sky-400 ${isLocating ? 'animate-spin' : ''}`}
+              strokeWidth={2}
+            />
+            <span className="hidden sm:inline">
+              {isLocating
+                ? lang === 'ta'
+                  ? 'தேடுகிறது...'
+                  : 'Locating...'
+                : lang === 'ta'
+                  ? 'என் இடம்'
+                  : 'Locate'}
+            </span>
+          </button>
+        </div>
+
+        {/* Top-Right Floating LayerControl + CoolRoute Shortcut */}
+        <div className="absolute top-[68px] lg:top-3 right-3 z-20 flex flex-col items-end gap-2">
+          <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hg-glass text-xs font-bold text-[var(--hg-text)]">
+            {effectiveIsLive ? (
+              <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <WifiOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            )}
+            <span>{effectiveBadgeText}</span>
+          </div>
+
+          <LayerControl
+            layers={layers}
+            onToggleLayer={toggleLayer}
+            mapStyle={mapStyle}
+            onChangeMapStyle={setMapStyle}
+            lang={lang}
+          />
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('coolroute')}
+            className="min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-lg inline-flex items-center gap-2 transition cursor-pointer"
+          >
+            <Route className="w-4 h-4" strokeWidth={2} />
+            <span>{lang === 'ta' ? 'குளிர் வழி' : 'CoolRoute'}</span>
+          </button>
+        </div>
+
+        {/* Floating Risk Legend (compact on 360px so it never overlaps LayerControl) */}
+        <div className="absolute top-[68px] left-3 z-10 space-y-2 max-w-[170px] sm:max-w-[235px]">
+          <div
+            aria-label={lang === 'ta' ? 'வெப்ப ஆபத்து வழிகாட்டி' : 'Heat risk legend'}
+            className="hg-glass rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-xs space-y-1.5"
+          >
+            <p className="font-extrabold text-[11px] sm:text-xs text-[var(--hg-text)]">
+              {lang === 'ta' ? 'வெப்ப ஆபத்து' : 'Heat Risk'}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-semibold text-[var(--hg-text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A] shrink-0" />
+                {lang === 'ta' ? 'குறைவு <32°' : 'Low <32°'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#D97706] shrink-0" />
+                {lang === 'ta' ? 'மிதம் 32–36°' : 'Mod 32–36°'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#EA580C] shrink-0" />
+                {lang === 'ta' ? 'அதிகம் 36–41°' : 'High 36–41°'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626] shrink-0" />
+                {lang === 'ta' ? 'தீவிரம் >41°' : 'Extreme >41°'}
+              </span>
+            </div>
+          </div>
+
+          {/* Shade Estimate Sub-Controls (only when Shade Estimate layer is toggled ON) */}
+          {layers.shadeEstimate && (
+            <div className="hg-glass rounded-2xl p-3 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold text-[var(--hg-text)]">Shade Estimate (SunCalc)</span>
+                {shadeLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-500" />}
+              </div>
               <input
-                id="worker-map-departure"
                 type="datetime-local"
                 value={departureInput}
                 onChange={(e) => {
                   setIsAutoDaytimePreview(false);
                   setDepartureInput(e.target.value);
                 }}
-                className="w-full rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 px-2 py-1 text-[11px] font-mono text-stone-800 dark:text-stone-100"
+                aria-label="Shade estimate departure time"
+                className="w-full min-h-[38px] rounded-lg border border-[var(--hg-border)] bg-[var(--hg-surface)] px-2 text-xs font-mono text-[var(--hg-text)]"
               />
               {isAutoDaytimePreview && (
-                <div className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[10px] text-indigo-800 dark:text-indigo-200 flex items-center justify-between gap-1">
-                  <span>Nighttime · previewing 12:30 IST sun</span>
-                  <button
-                    type="button"
-                    onClick={() => setPresetTime(0)}
-                    className="underline font-bold cursor-pointer shrink-0"
-                  >
-                    Now
-                  </button>
-                </div>
+                <p className="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
+                  Previewing 12:30 IST sun angle.
+                </p>
               )}
               <div className="flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  onClick={() => setPresetTime(0)}
-                  className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-[10px] font-bold text-stone-700 dark:text-stone-300 cursor-pointer"
-                >
-                  Now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPresetTime(60)}
-                  className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-[10px] font-bold text-stone-700 dark:text-stone-300 cursor-pointer"
-                >
-                  +1h
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPresetTime(180)}
-                  className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-[10px] font-bold text-stone-700 dark:text-stone-300 cursor-pointer"
-                >
-                  +3h
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPresetTime('noon')}
-                  className="px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-[10px] font-bold text-stone-700 dark:text-stone-300 cursor-pointer"
-                >
-                  12:30 Sun
-                </button>
-              </div>
-            </div>
-
-            {shadeData && (
-              <div className="space-y-1.5 text-[10px]">
-                <div className="text-stone-700 dark:text-stone-300 font-semibold tabular-nums">
-                  {shadeData.sunPosition.solarLabel}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-3 h-1 bg-[#0f766e] inline-block" /> Shaded
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-3 h-1 bg-[#d97706] inline-block" /> Partial
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-3 h-1 bg-[#ef4444] inline-block" /> Sunny
-                  </span>
-                </div>
-                <div
-                  className={`p-1.5 rounded-lg border text-[10px] leading-snug ${
-                    shadeData.reliability.level === 'low' ||
-                    shadeData.reliability.estimationMode === 'solar-and-relief-fallback'
-                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200'
-                      : 'bg-stone-50 dark:bg-stone-950 border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300'
-                  }`}
-                >
-                  <span className="font-extrabold uppercase block">
-                    {shadeData.reliability.estimationMode === 'measured-osm'
-                      ? 'Estimated (OSM Heights + Canopy)'
-                      : shadeData.reliability.estimationMode === 'inferred-footprint-and-canopy'
-                        ? 'Estimated (Inferred 8–12m + Relief)'
-                        : 'Fallback (Sun Angle + Relief)'}{' '}
-                    · {shadeData.reliability.level}
-                  </span>
-                  <span className="block mt-0.5">{shadeData.reliability.reason}</span>
-                </div>
-              </div>
-            )}
-
-            {shadeError && (
-              <div className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold">
-                {shadeError}
-              </div>
-            )}
-          </div>
-        )}
-
-        {userCoords && (
-          <div className="pt-1.5 border-t border-stone-200 dark:border-stone-800 text-[10px] font-bold text-blue-600 dark:text-blue-400">
-            {lang === 'ta'
-              ? '500 மீ வட்டம் — விவரங்களுக்கு வட்டத்தைத் தட்டவும்'
-              : '500 m zone — tap circle for details'}
-          </div>
-        )}
-
-        {locationMessage && (
-          <div className="pt-1.5 border-t border-stone-200 dark:border-stone-800 flex items-start gap-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-            <span>{locationMessage.text}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Floating Card when User Taps their 500m Circle */}
-      {showUserLocationCard && userCoords && locationWeather && userRiskConfig && (
-        <div className="absolute bottom-16 sm:bottom-18 left-3 right-3 sm:left-auto sm:right-6 sm:w-96 z-20 bg-white dark:bg-stone-900 p-4 rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
-                  {lang === 'ta' ? 'உங்கள் இருப்பிடம்' : 'Your location'} · 500 m
-                </span>
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${userRiskConfig.badgeClass}`}>
-                  {lang === 'ta' ? userRiskConfig.labelTa : userRiskConfig.labelEn}
-                </span>
-              </div>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-3xl font-black text-stone-900 dark:text-white">
-                  {locationWeather.heat_index}°C
-                </span>
-                <span className="text-xs font-semibold text-stone-500">
-                  {lang === 'ta' ? 'உணரப்படும் வெப்பம் (Feels like)' : 'Heat index (Feels like)'}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowUserLocationCard(false)}
-              className="p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
-              aria-label="Close card"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200/80 dark:border-stone-800">
-              <Thermometer className="w-4 h-4 text-orange-500 shrink-0" />
-              <div className="tabular-nums">
-                <span className="text-[10px] text-stone-500 block">
-                  {lang === 'ta' ? 'காற்று வெப்பம்' : 'Air temperature'}
-                </span>
-                <span className="text-sm font-black text-stone-900 dark:text-white">
-                  {locationWeather.temp}°C
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200/80 dark:border-stone-800">
-              <Droplets className="w-4 h-4 text-cyan-500 shrink-0" />
-              <div className="tabular-nums">
-                <span className="text-[10px] text-stone-500 block">
-                  {lang === 'ta' ? 'ஈரப்பதம்' : 'Humidity'}
-                </span>
-                <span className="text-sm font-black text-stone-900 dark:text-white">
-                  {locationWeather.humidity}%
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Safer Hours */}
-          <div className="pt-2 border-t border-stone-100 dark:border-stone-800">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mb-1.5">
-              <Clock className="w-3.5 h-3.5" />
-              <span>{lang === 'ta' ? 'பாதுகாப்பான வேலை நேரம்' : 'Safer hours (06:00–22:00)'}</span>
-            </div>
-            <div className="flex flex-wrap gap-1 tabular-nums">
-              {userSaferHours.length > 0 ? (
-                userSaferHours.slice(0, 8).map((sh) => (
-                  <span
-                    key={sh}
-                    className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-mono text-[10px] font-bold"
+                {([0, 60, 180, 'noon'] as const).map((preset) => (
+                  <button
+                    key={String(preset)}
+                    type="button"
+                    onClick={() => setPresetTime(preset)}
+                    className="min-h-[32px] px-2 rounded-lg bg-[var(--hg-surface-muted)] text-[11px] font-bold text-[var(--hg-text)] cursor-pointer"
                   >
-                    {sh}
-                  </span>
-                ))
-              ) : (
-                <span className="text-xs text-stone-500">
-                  {lang === 'ta' ? 'அதிகாலை 06:00–08:00 மட்டும்' : 'Early morning only'}
-                </span>
+                    {preset === 0 ? 'Now' : preset === 'noon' ? '12:30' : `+${preset / 60}h`}
+                  </button>
+                ))}
+              </div>
+              {shadeData && (
+                <p className="text-[11px] text-[var(--hg-text-muted)] leading-snug">
+                  {shadeData.sunPosition.solarLabel} · {shadeData.reliability.reason}
+                </p>
               )}
-              {userSaferHours.length > 8 && (
-                <span className="text-[10px] text-stone-500 self-center ml-1">
-                  +{userSaferHours.length - 8} more
-                </span>
+              {shadeError && (
+                <p className="text-[11px] text-red-600 dark:text-red-400 font-semibold">
+                  {shadeError}
+                </p>
               )}
             </div>
-          </div>
+          )}
+
+          {locationMessage && (
+            <div className="hg-glass rounded-2xl p-3 text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              <span>{locationMessage.text}</span>
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Bottom Floating Info Sheet for Selected City Area (when "Show city areas" is toggled ON) */}
-      {selectedZoneInfo && !showUserLocationCard && (
-        <div className="absolute bottom-16 sm:bottom-18 left-3 right-3 sm:left-auto sm:right-6 sm:w-96 z-20 bg-white dark:bg-stone-900 p-4 rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800">
-          <div className="flex items-start justify-between">
-            <div>
-              <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 uppercase tracking-wider">
-                Ward {selectedZoneInfo.ward_no} · {selectedZoneInfo.id.toUpperCase()}
-              </span>
-              <h2 className="text-base font-black text-stone-900 dark:text-stone-100">
-                {lang === 'ta' ? selectedZoneInfo.name_ta : selectedZoneInfo.name}
-              </h2>
-            </div>
-            <div className="text-right tabular-nums">
-              <span className="text-2xl font-black text-orange-600 dark:text-orange-400">
-                {selectedZoneInfo.current_reading.heat_index}°C
-              </span>
-              <span className="text-[10px] block font-semibold text-stone-500">
-                {lang === 'ta' ? 'உணரப்படும் வெப்பம்' : 'Feels like'}
-              </span>
-            </div>
-          </div>
-
-          <p className="text-xs text-stone-600 dark:text-stone-300 mt-1 line-clamp-2">
-            {lang === 'ta' ? selectedZoneInfo.description_ta : selectedZoneInfo.description}
-          </p>
-
-          <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-stone-100 dark:border-stone-800 text-xs">
-            <div className="flex items-center gap-2 text-stone-600 dark:text-stone-400">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>{selectedZoneInfo.relief_points_count} Relief Points</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigateTab('coolroute')}
-                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition cursor-pointer"
-              >
-                CoolRoute
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('nearby')}
-                className="px-2.5 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-bold hover:bg-orange-700 transition cursor-pointer"
-              >
-                View Points ➔
-              </button>
-            </div>
-          </div>
+        {/* Bottom Floating TimeSlider (sits cleanly above BottomNav; shrinks left when desktop BottomSheet is open) */}
+        <div
+          className={`absolute bottom-3 left-3 right-14 sm:left-4 sm:right-auto z-10 transition-all duration-200 ${
+            sheetOpen
+              ? 'opacity-0 pointer-events-none xl:opacity-100 xl:pointer-events-auto xl:w-[340px]'
+              : 'sm:w-[380px] md:w-[440px]'
+          }`}
+        >
+          <TimeSlider
+            selectedHour={sliderHour}
+            currentHour={currentChennaiHour}
+            onChangeHour={setSliderHour}
+            onResetNow={() => setSliderHour(currentChennaiHour)}
+            lang={lang}
+          />
         </div>
-      )}
+
+        {/* BottomSheet for Tapped Area OR User Position */}
+        <div className="absolute bottom-0 sm:bottom-3 left-0 right-0 sm:left-auto sm:right-14 sm:w-[380px] z-20">
+          {showUserLocationCard && userCoords && locationWeather && userSnapshot && (
+            <BottomSheet
+              open
+              onClose={() => setShowUserLocationCard(false)}
+              subtitle={`${lang === 'ta' ? 'உங்கள் இருப்பிடம்' : 'Your location'} · 500 m · ${String(sliderHour).padStart(2, '0')}:00`}
+              title={`${userSnapshot.heatIndex}°C ${lang === 'ta' ? 'உணரப்படும் வெப்பம்' : 'Feels like'}`}
+              headerBadge={<RiskBadge risk={userSnapshot.risk} lang={lang} compact />}
+            >
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 tabular-nums">
+                  <div className="p-3 rounded-xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] flex items-center gap-2.5">
+                    <Thermometer className="w-5 h-5 text-amber-600 shrink-0" strokeWidth={1.75} />
+                    <div>
+                      <span className="text-xs text-[var(--hg-text-muted)] block">
+                        {lang === 'ta' ? 'காற்று வெப்பம்' : 'Air temp'}
+                      </span>
+                      <span className="text-base font-extrabold text-[var(--hg-text)]">
+                        {userSnapshot.temp}°C
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] flex items-center gap-2.5">
+                    <Droplets className="w-5 h-5 text-sky-600 shrink-0" strokeWidth={1.75} />
+                    <div>
+                      <span className="text-xs text-[var(--hg-text-muted)] block">
+                        {lang === 'ta' ? 'ஈரப்பதம்' : 'Humidity'}
+                      </span>
+                      <span className="text-base font-extrabold text-[var(--hg-text)]">
+                        {userSnapshot.humidity}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mb-2">
+                    <Clock className="w-4 h-4" strokeWidth={1.75} />
+                    <span>{lang === 'ta' ? 'பாதுகாப்பான வேலை நேரம்' : 'Safer hours (06:00–22:00)'}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 tabular-nums">
+                    {userSaferHours.length > 0 ? (
+                      userSaferHours.slice(0, 8).map((sh) => (
+                        <span
+                          key={sh}
+                          className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold"
+                        >
+                          {sh}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-[var(--hg-text-muted)]">
+                        {lang === 'ta' ? 'அதிகாலை 06:00–08:00 மட்டும்' : 'Early morning only'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {nearestForSheet && (
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${nearestForSheet.point.lat},${nearestForSheet.point.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full min-h-[48px] px-4 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold flex items-center justify-center gap-2 transition"
+                  >
+                    <Navigation className="w-4 h-4 shrink-0" strokeWidth={2} />
+                    <span>
+                      {lang === 'ta'
+                        ? `அருகிலுள்ள நிழல்/நீர் வழி (${nearestForSheet.distanceKm} km)`
+                        : `Directions to nearest ${nearestForSheet.point.type} (${nearestForSheet.distanceKm} km)`}
+                    </span>
+                  </a>
+                )}
+              </div>
+            </BottomSheet>
+          )}
+
+          {selectedZoneInfo && activeZoneSheetSnap && !showUserLocationCard && (
+            <BottomSheet
+              open
+              onClose={() => setSelectedZoneInfo(null)}
+              subtitle={`Ward ${selectedZoneInfo.ward_no} · ${String(sliderHour).padStart(2, '0')}:00`}
+              title={lang === 'ta' ? selectedZoneInfo.name_ta : selectedZoneInfo.name}
+              headerBadge={<RiskBadge risk={activeZoneSheetSnap.risk} lang={lang} compact />}
+            >
+              <div className="space-y-4">
+                <div className="flex items-baseline justify-between gap-3 tabular-nums">
+                  <div>
+                    <span className="text-xs font-bold uppercase text-[var(--hg-text-muted)] block">
+                      {lang === 'ta' ? 'உணரப்படும் வெப்பம்' : 'Feels like'}
+                    </span>
+                    <span className="text-4xl font-extrabold text-[var(--hg-text)]">
+                      {activeZoneSheetSnap.heatIndex}°C
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-sm font-bold text-[var(--hg-text)]">
+                    <span className="inline-flex items-center gap-1">
+                      <Thermometer className="w-4 h-4 text-amber-600" strokeWidth={1.75} />
+                      {activeZoneSheetSnap.temp}°C
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Droplets className="w-4 h-4 text-sky-600" strokeWidth={1.75} />
+                      {activeZoneSheetSnap.humidity}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Safer Hours */}
+                <div>
+                  <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mb-2">
+                    <Clock className="w-4 h-4" strokeWidth={1.75} />
+                    <span>{lang === 'ta' ? 'பாதுகாப்பான வேலை நேரம்' : 'Safer hours'}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 tabular-nums">
+                    {selectedZoneInfo.safer_hours.length > 0 ? (
+                      selectedZoneInfo.safer_hours.slice(0, 8).map((sh) => (
+                        <span
+                          key={sh}
+                          className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold"
+                        >
+                          {sh}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-[var(--hg-text-muted)]">
+                        {lang === 'ta' ? 'அதிகாலை 06:00–08:30 மட்டும்' : 'Early morning only'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Primary CTA: Directions to nearest shade or water */}
+                <div className="space-y-2 pt-2 border-t border-[var(--hg-border)]">
+                  {nearestForSheet && (
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${nearestForSheet.point.lat},${nearestForSheet.point.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full min-h-[48px] px-4 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold flex items-center justify-center gap-2 transition"
+                    >
+                      <Navigation className="w-4 h-4 shrink-0" strokeWidth={2} />
+                      <span>
+                        {lang === 'ta'
+                          ? `அருகிலுள்ள நிழல்/நீர் வழி (${nearestForSheet.distanceKm} km)`
+                          : `Directions to nearest shade or water (${nearestForSheet.distanceKm} km)`}
+                      </span>
+                    </a>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('coolroute')}
+                      className="min-h-[48px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer transition"
+                    >
+                      CoolRoute
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('nearby')}
+                      className="min-h-[48px] px-3 rounded-xl bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] border border-[var(--hg-border)] text-sm font-bold cursor-pointer transition"
+                    >
+                      {lang === 'ta' ? 'இடங்கள்' : 'Nearby Spots'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </BottomSheet>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

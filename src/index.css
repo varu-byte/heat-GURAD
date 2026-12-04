@@ -2,26 +2,218 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Leaflet Overrides */
+/* =========================================================
+   Chennai Heat Guard — Design Tokens & Theme System
+   8px spacing grid · 16–20px card radii · Deep Navy #1B2340
+   ========================================================= */
+:root {
+  --hg-navy: #1B2340;
+  --hg-navy-deep: #10162B;
+  --hg-navy-soft: #263159;
+
+  --hg-bg: #F3F5F9;
+  --hg-surface: #FFFFFF;
+  --hg-surface-muted: #EBF0F7;
+  --hg-border: #D9E1EE;
+  --hg-border-strong: #C0CCDF;
+
+  --hg-text: #1B2340;
+  --hg-text-secondary: #43506B;
+  --hg-text-muted: #5C6B86;
+
+  --hg-glass-bg: rgba(255, 255, 255, 0.86);
+  --hg-glass-border: rgba(27, 35, 64, 0.12);
+  --hg-shadow-card: 0 2px 10px -2px rgba(27, 35, 64, 0.06), 0 8px 24px -8px rgba(27, 35, 64, 0.08);
+  --hg-shadow-float: 0 12px 32px -8px rgba(27, 35, 64, 0.22), 0 2px 8px -2px rgba(27, 35, 64, 0.1);
+
+  /* Semantic heat risk tokens */
+  --hg-risk-low: #16A34A;
+  --hg-risk-moderate: #D97706;
+  --hg-risk-high: #EA580C;
+  --hg-risk-extreme: #DC2626;
+
+  /* Geometry & motion */
+  --hg-radius-card: 18px;
+  --hg-radius-control: 12px;
+  --hg-touch-min: 48px;
+  --hg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --hg-duration: 240ms;
+}
+
+.dark {
+  --hg-bg: #0D1224;
+  --hg-surface: #151D35;
+  --hg-surface-muted: #1D2745;
+  --hg-border: rgba(148, 163, 198, 0.18);
+  --hg-border-strong: rgba(148, 163, 198, 0.32);
+
+  --hg-text: #F2F5FB;
+  --hg-text-secondary: #C5D0E6;
+  --hg-text-muted: #93A4C4;
+
+  --hg-glass-bg: rgba(19, 27, 50, 0.86);
+  --hg-glass-border: rgba(148, 163, 198, 0.22);
+  --hg-shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.03);
+  --hg-shadow-float: 0 14px 36px -8px rgba(0, 0, 0, 0.55);
+}
+
+html {
+  font-family: 'Noto Sans', 'Noto Sans Tamil', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--hg-bg);
+  color: var(--hg-text);
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+/* Reusable semantic surface helpers */
+.hg-card {
+  background-color: var(--hg-surface);
+  border: 1px solid var(--hg-border);
+  border-radius: var(--hg-radius-card);
+  box-shadow: var(--hg-shadow-card);
+  transition: background-color var(--hg-duration) var(--hg-ease),
+    border-color var(--hg-duration) var(--hg-ease),
+    box-shadow var(--hg-duration) var(--hg-ease),
+    transform var(--hg-duration) var(--hg-ease);
+}
+
+.hg-glass {
+  background-color: var(--hg-glass-bg);
+  border: 1px solid var(--hg-glass-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--hg-shadow-float);
+}
+
+.hg-hero-numeral {
+  font-size: clamp(3.5rem, 11vw, 4.5rem); /* 56px - 72px */
+  line-height: 0.96;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+/* Accessible visible focus rings across all interactive elements */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2.5px solid #2563EB;
+  outline-offset: 2px;
+}
+
+.dark :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: #60A5FA;
+}
+
+/* Custom accessible TimeSlider range track */
+input[type="range"].hg-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--hg-surface-muted);
+  cursor: pointer;
+}
+
+input[type="range"].hg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #1B2340;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms var(--hg-ease);
+}
+
+.dark input[type="range"].hg-slider::-webkit-slider-thumb {
+  background: #F59E0B;
+  border-color: #10162B;
+}
+
+input[type="range"].hg-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #1B2340;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.dark input[type="range"].hg-slider::-moz-range-thumb {
+  background: #F59E0B;
+  border-color: #10162B;
+}
+
+/* Loading skeleton shimmer */
+@keyframes hg-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.hg-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--hg-surface-muted) 25%,
+    var(--hg-border) 50%,
+    var(--hg-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: hg-shimmer 1.6s ease-in-out infinite;
+  border-radius: 12px;
+}
+
+/* Leaflet map overrides */
 .leaflet-container {
   font-family: inherit;
   width: 100%;
   height: 100%;
   z-index: 0 !important;
+  background: var(--hg-surface-muted);
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 1rem;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  border-radius: 16px;
+  box-shadow: 0 12px 30px -6px rgba(27, 35, 64, 0.25);
   padding: 4px;
+  color: #1B2340;
 }
 
 .leaflet-popup-content {
-  margin: 10px 12px;
-  line-height: 1.4;
+  margin: 12px 14px;
+  line-height: 1.45;
+  font-size: 14px;
 }
 
-/* Custom scrollbars */
+.leaflet-control-zoom {
+  border: 1px solid var(--hg-glass-border) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: var(--hg-shadow-float) !important;
+}
+
+.leaflet-control-zoom a {
+  width: 40px !important;
+  height: 40px !important;
+  line-height: 40px !important;
+  background: var(--hg-glass-bg) !important;
+  color: var(--hg-text) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* Scrollbar utilities */
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
@@ -31,20 +223,20 @@
 }
 
 .scrollbar-thin::-webkit-scrollbar {
-  height: 4px;
-  width: 4px;
+  height: 6px;
+  width: 6px;
 }
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.4);
+  background: rgba(100, 116, 139, 0.35);
   border-radius: 9999px;
 }
 
 /* High Contrast mode for direct outdoor sunlight */
 .high-contrast-mode {
-  filter: contrast(115%) saturate(110%);
+  filter: contrast(116%) saturate(112%);
 }
 
 .high-contrast-mode button,
@@ -53,7 +245,7 @@
   border-width: 2px !important;
 }
 
-/* Large text accessibility mode for outdoor sunlight readability */
+/* Large text accessibility mode */
 .large-text-mode {
   font-size: 1.125rem;
 }
@@ -62,7 +254,17 @@
 .large-text-mode button,
 .large-text-mode select,
 .large-text-mode label {
-  font-size: 112% !important;
-  line-height: 1.45 !important;
+  line-height: 1.55;
 }
 
+/* Respect user prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

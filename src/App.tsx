@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { BottomNav, WorkerTab } from './components/worker/BottomNav';
 import { WorkerHome } from './components/worker/WorkerHome';
@@ -6,10 +6,32 @@ import { WorkerMap } from './components/worker/WorkerMap';
 import { WorkerCoolRoute } from './components/worker/WorkerCoolRoute';
 import { WorkerNearby } from './components/worker/WorkerNearby';
 import { WorkerAlerts } from './components/worker/WorkerAlerts';
+import { WorkerSettings } from './components/worker/WorkerSettings';
+import { SignUpScreen } from './components/onboarding/SignUpScreen';
 import { AuthorityDashboard } from './components/authority/AuthorityDashboard';
+import {
+  ensureAnonymousUser,
+  getHeatNotifyPreference,
+  getOwnUserProfile,
+  getSavedDeviceLocation,
+  isFirebaseConfigured,
+  mapSignUpAreaToAppZone,
+  ONBOARDING_STORAGE_KEY,
+  SavedDeviceLocation,
+  setHeatNotifyPreference,
+  SignUpAreaId,
+  UserProfileDoc,
+} from './firebase';
+import {
+  sendHeatRiseNotification,
+  shouldNotifyHeatRise,
+} from './utils/heatNotifications';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { ZoneDetail, ReliefPoint, HeatAlert, Language } from './types';
+import { RiskBadge } from './components/ui';
+import { getRiskToken } from './theme/tokens';
+import { getHeatAdvice } from './utils/heatIndex';
+import { ZoneDetail, ReliefPoint, HeatAlert, Language, RiskLevel } from './types';
 import {
   fetchAllZones,
   fetchReliefPoints,
@@ -24,6 +46,7 @@ import {
   LocationError,
 } from './services/location';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { AlertTriangle, RefreshCw, X } from 'lucide-react';
 
 function isAuthorityPath(): boolean {
   if (typeof window === 'undefined') return false;
@@ -51,6 +74,21 @@ export default function App() {
   // Route state synced with /authority vs /
   const [isAuthority, setIsAuthority] = useState<boolean>(isAuthorityPath);
   const [activeWorkerTab, setActiveWorkerTab] = useState<WorkerTab>('home');
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [alertBannerDismissed, setAlertBannerDismissed] = useState<boolean>(false);
+
+  // First-time Sign-Up / Anonymous Auth profile state
+  const [onboardingState, setOnboardingState] = useState<'checking' | 'signup' | 'ready'>(() =>
+    isAuthorityPath() ? 'ready' : 'checking'
+  );
+  const [userProfile, setUserProfile] = useState<UserProfileDoc | null>(null);
+  const [savedLocation, setSavedLocation] = useState<SavedDeviceLocation | null>(() =>
+    getSavedDeviceLocation()
+  );
+  const [heatNotifyEnabled, setHeatNotifyEnabled] = useState<boolean>(() =>
+    getHeatNotifyPreference()
+  );
+  const lastObservedRiskRef = useRef<RiskLevel | null>(null);
 
   // Worker Data states
   const [zones, setZones] = useState<ZoneDetail[]>([]);
@@ -118,6 +156,68 @@ export default function App() {
     localStorage.setItem('c_heat_largetext', largeText.toString());
   }, [largeText]);
 
+  // First-time sign-up bootstrap: anonymous auth + check users/{auth.uid}
+  useEffect(() => {
+    if (isAuthority) {
+      setOnboardingState('ready');
+      return;
+    }
+
+    let cancelled = false;
+
+    async function bootstrapUserOnboarding() {
+      if (!isFirebaseConfigured) {
+        if (!cancelled) {
+          setUserProfile(null);
+          setOnboardingState('signup');
+        }
+        return;
+      }
+
+      try {
+        const user = await ensureAnonymousUser();
+        const profile = await getOwnUserProfile(user.uid);
+        if (cancelled) return;
+
+        if (profile) {
+          try {
+            localStorage.setItem(ONBOARDING_STORAGE_KEY, user.uid);
+          } catch {
+            // Ignore storage errors
+          }
+          setUserProfile(profile);
+          setLang(profile.lang);
+          setSelectedZoneId(mapSignUpAreaToAppZone(profile.zone));
+          setOnboardingState('ready');
+        } else {
+          // Auth user exists but Firestore document is missing -> show sign-up again
+          try {
+            localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+          setUserProfile(null);
+          setOnboardingState('signup');
+        }
+      } catch {
+        if (cancelled) return;
+        // Offline fallback if this device already completed sign-up previously
+        const savedUid = localStorage.getItem(ONBOARDING_STORAGE_KEY);
+        if (!navigator.onLine && savedUid) {
+          setOnboardingState('ready');
+        } else {
+          setUserProfile(null);
+          setOnboardingState('signup');
+        }
+      }
+    }
+
+    bootstrapUserOnboarding();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthority]);
+
   // Load worker data resiliently
   const loadData = useCallback(async () => {
     const [zonesRes, reliefRes, alertsRes, breaksRes] = await Promise.allSettled([
@@ -169,6 +269,7 @@ export default function App() {
         updatedTimeStr: weatherRes.updatedTimeStr,
         error: weatherRes.error,
       });
+      setAlertBannerDismissed(false);
     } catch (err: any) {
       // Clear unverified coordinates on failure
       setUserCoords(null);
@@ -204,6 +305,7 @@ export default function App() {
     setLocationWeather(null);
     setLocationWeatherStatus(null);
     setLocationMessage(null);
+    setAlertBannerDismissed(false);
   };
 
   const handleRefreshLocationWeather = useCallback(async () => {
@@ -234,128 +336,423 @@ export default function App() {
     return () => clearInterval(interval);
   }, [userCoords, handleRefreshLocationWeather]);
 
+  // Automatically load weather for saved device GPS location once onboarded
+  useEffect(() => {
+    if (isAuthority || onboardingState !== 'ready' || !savedLocation) return;
+    let cancelled = false;
+    setUserCoords({ lat: savedLocation.lat, lng: savedLocation.lng });
+    fetchLocationWeather(savedLocation.lat, savedLocation.lng)
+      .then((weatherRes) => {
+        if (cancelled) return;
+        setLocationWeather(weatherRes.reading);
+        setLocationWeatherStatus({
+          isLive: weatherRes.isLive,
+          updatedTimeStr: weatherRes.updatedTimeStr,
+          error: weatherRes.error,
+        });
+      })
+      .catch(() => {
+        // Keep nearest area weather if GPS weather fetch fails
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthority, onboardingState, savedLocation]);
+
+  // Active risk for pinned alert banner directly beneath the top bar
+  const activeZone = zones.find((z) => z.id === selectedZoneId) || zones[0];
+  const activeRisk =
+    userCoords && locationWeather
+      ? locationWeather.risk
+      : activeZone?.current_reading?.risk || null;
+  const activeHI =
+    userCoords && locationWeather
+      ? locationWeather.heat_index
+      : activeZone?.current_reading?.heat_index ?? null;
+
+  // Notify ONLY when heat risk rises into Moderate, High, or Extreme (skip cooling to Low)
+  useEffect(() => {
+    if (isAuthority || onboardingState !== 'ready' || !activeRisk || activeHI === null) {
+      return;
+    }
+
+    const prevRisk = lastObservedRiskRef.current;
+    lastObservedRiskRef.current = activeRisk;
+
+    if (!heatNotifyEnabled) return;
+
+    if (shouldNotifyHeatRise(prevRisk, activeRisk)) {
+      const locationName =
+        userCoords && locationWeather
+          ? lang === 'ta'
+            ? 'உங்கள் இருப்பிடம்'
+            : 'Your saved location'
+          : activeZone
+            ? lang === 'ta'
+              ? activeZone.name_ta
+              : activeZone.name
+            : 'Chennai';
+
+      sendHeatRiseNotification({
+        risk: activeRisk,
+        heatIndex: activeHI,
+        locationName,
+        lang,
+      }).catch(() => {});
+    }
+  }, [
+    isAuthority,
+    onboardingState,
+    activeRisk,
+    activeHI,
+    heatNotifyEnabled,
+    userCoords,
+    locationWeather,
+    activeZone,
+    lang,
+  ]);
+  const showPinnedAlertBanner =
+    !isAuthority &&
+    !loading &&
+    !alertBannerDismissed &&
+    activeRisk !== null &&
+    activeRisk !== 'low' &&
+    activeWorkerTab !== 'map';
+
+  const pinnedBannerToken = activeRisk ? getRiskToken(activeRisk) : null;
+  const pinnedBannerAdvice =
+    activeRisk && activeHI !== null ? getHeatAdvice(activeRisk, activeHI, lang) : null;
+
+  const activeUpdatedTimeStr = activeZone?.current_reading?.time
+    ? new Date(activeZone.current_reading.time).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+
+  const isWorkerMapFullscreen =
+    !isAuthority &&
+    onboardingState === 'ready' &&
+    !showSettings &&
+    !loading &&
+    activeWorkerTab === 'map';
+
+  const handleSignUpComplete = (
+    uid: string,
+    profile: UserProfileDoc,
+    nextSavedLocation: SavedDeviceLocation | null
+  ) => {
+    try {
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, uid);
+    } catch {
+      // Ignore storage errors
+    }
+    lastObservedRiskRef.current = null;
+    setUserProfile(profile);
+    setSavedLocation(nextSavedLocation);
+    setHeatNotifyEnabled(true);
+    setLang(profile.lang);
+    setSelectedZoneId(mapSignUpAreaToAppZone(profile.zone));
+    setActiveWorkerTab('home');
+    setShowSettings(false);
+    setOnboardingState('ready');
+  };
+
+  const handleSettingsUpdated = (
+    nextZone: SignUpAreaId,
+    nextLang: Language,
+    nextSavedLocation: SavedDeviceLocation | null
+  ) => {
+    lastObservedRiskRef.current = null;
+    setUserProfile((prev) => (prev ? { ...prev, zone: nextZone, lang: nextLang } : prev));
+    setSavedLocation(nextSavedLocation);
+    setLang(nextLang);
+    if (!nextSavedLocation) {
+      handleSelectZoneManual(mapSignUpAreaToAppZone(nextZone));
+    } else {
+      setSelectedZoneId(mapSignUpAreaToAppZone(nextZone));
+    }
+  };
+
+  const handleToggleHeatNotify = (enabled: boolean) => {
+    setHeatNotifyEnabled(enabled);
+    setHeatNotifyPreference(enabled);
+  };
+
+  const handleAccountDeleted = () => {
+    lastObservedRiskRef.current = null;
+    setUserProfile(null);
+    setSavedLocation(null);
+    setUserCoords(null);
+    setLocationWeather(null);
+    setLocationWeatherStatus(null);
+    setShowSettings(false);
+    setActiveWorkerTab('home');
+    setOnboardingState('signup');
+  };
+
+  // First-time check loading screen (Worker route only)
+  if (!isAuthority && onboardingState === 'checking') {
+    return (
+      <ErrorBoundary>
+        <div
+          className={`${darkMode ? 'dark' : ''} min-h-screen flex flex-col items-center justify-center bg-[var(--hg-bg)] text-[var(--hg-text)] p-6`}
+          aria-busy="true"
+        >
+          <div className="w-full max-w-md space-y-4">
+            <div className="hg-skeleton h-14 w-14 rounded-2xl mx-auto" />
+            <div className="hg-skeleton h-8 w-56 mx-auto" />
+            <div className="hg-skeleton h-72 w-full rounded-[20px]" />
+          </div>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  // First-time Sign-Up Screen (shown only on first open or if users/{uid} doc is missing)
+  if (!isAuthority && onboardingState === 'signup') {
+    return (
+      <ErrorBoundary>
+        <div
+          className={`${darkMode ? 'dark' : ''} min-h-screen bg-[var(--hg-bg)] text-[var(--hg-text)] transition-colors duration-200 ${
+            highContrast ? 'high-contrast-mode contrast-125' : ''
+          } ${largeText ? 'large-text-mode' : ''}`}
+        >
+          <SignUpScreen
+            initialLang={lang}
+            onChangeLang={setLang}
+            onComplete={handleSignUpComplete}
+          />
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <div
-        className={`${darkMode ? 'dark' : ''} min-h-screen flex flex-col bg-stone-100 text-stone-900 dark:bg-stone-950 dark:text-stone-100 transition-colors ${
+        className={`${darkMode ? 'dark' : ''} ${
+          isWorkerMapFullscreen ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+        } flex flex-col bg-[var(--hg-bg)] text-[var(--hg-text)] transition-colors duration-200 ${
           highContrast ? 'high-contrast-mode contrast-125' : ''
-        } ${largeText ? 'large-text-mode text-base' : 'text-sm'}`}
+        } ${largeText ? 'large-text-mode' : ''}`}
       >
-      {/* Universal Header */}
-      <Header
-        lang={lang}
-        setLang={setLang}
-        isAuthority={isAuthority}
-        onToggleAuthority={handleToggleAuthority}
-        highContrast={highContrast}
-        setHighContrast={setHighContrast}
-        largeText={largeText}
-        setLargeText={setLargeText}
-        darkMode={darkMode}
-        setDarkMode={setDarkMode}
-        isOnline={isOnline}
-      />
+        {/* Universal Top Bar */}
+        <Header
+          lang={lang}
+          setLang={setLang}
+          isAuthority={isAuthority}
+          onToggleAuthority={handleToggleAuthority}
+          highContrast={highContrast}
+          setHighContrast={setHighContrast}
+          largeText={largeText}
+          setLargeText={setLargeText}
+          darkMode={darkMode}
+          setDarkMode={setDarkMode}
+          isOnline={isOnline}
+          zones={zones}
+          selectedZoneId={selectedZoneId}
+          onSelectZone={handleSelectZoneManual}
+          onAutoDetectLocation={handleAutoDetectLocation}
+          isLocating={isLocating}
+          userCoords={userCoords}
+          locationWeatherStatus={locationWeatherStatus}
+          fallbackUpdatedTimeStr={activeUpdatedTimeStr}
+          hideLocationBar={isWorkerMapFullscreen || showSettings}
+          showSettings={showSettings}
+          onOpenSettings={() => setShowSettings((prev) => !prev)}
+        />
 
-      {/* Main Content Area */}
-      <main className="flex-1 w-full">
-        {isAuthority ? (
-          /* Read-Only GCC Authority Portal (/authority) */
-          <AuthorityDashboard lang={lang} />
-        ) : loading && zones.length === 0 ? (
-          <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 text-center p-4">
-            <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-500 border-t-transparent" />
-            <p className="text-xs sm:text-sm font-bold text-stone-600 dark:text-stone-400">
-              {lang === 'ta'
-                ? 'சென்னை வானிலை தகவல்கள் பெறப்படுகின்றன...'
-                : 'Connecting to Open-Meteo Live Weather...'}
-            </p>
-            {error && <p className="text-xs text-rose-500">{error}</p>}
-          </div>
-        ) : (
-          /* Outdoor Worker View */
-          <div>
-            {activeWorkerTab === 'home' && (
-              <WorkerHome
-                zones={zones}
-                selectedZoneId={selectedZoneId}
-                onSelectZone={handleSelectZoneManual}
-                lang={lang}
-                setLang={setLang}
-                onAutoDetectLocation={handleAutoDetectLocation}
-                isLocating={isLocating}
-                userCoords={userCoords}
-                locationWeather={locationWeather}
-                locationWeatherStatus={locationWeatherStatus}
-                locationMessage={locationMessage}
-                onRefreshLocationWeather={handleRefreshLocationWeather}
-                onNavigateTab={(tab) => setActiveWorkerTab(tab)}
-              />
-            )}
-
-            {activeWorkerTab === 'map' && (
-              <WorkerMap
-                zones={zones}
-                reliefPoints={reliefPoints}
-                selectedZoneId={selectedZoneId}
-                onSelectZone={handleSelectZoneManual}
-                lang={lang}
-                userCoords={userCoords}
-                locationWeather={locationWeather}
-                locationWeatherStatus={locationWeatherStatus}
-                onLocateMe={handleAutoDetectLocation}
-                isLocating={isLocating}
-                locationMessage={locationMessage}
-                onNavigateTab={(tab) => setActiveWorkerTab(tab)}
-              />
-            )}
-
-            {activeWorkerTab === 'coolroute' && (
-              <WorkerCoolRoute
-                zones={zones}
-                reliefPoints={reliefPoints}
-                selectedZoneId={selectedZoneId}
-                userCoords={userCoords}
-                onLocateMe={handleAutoDetectLocation}
-                isLocating={isLocating}
-                lang={lang}
-              />
-            )}
-
-            {activeWorkerTab === 'nearby' && (
-              <WorkerNearby
-                reliefPoints={reliefPoints}
-                zones={zones}
-                selectedZoneId={selectedZoneId}
-                userCoords={userCoords}
-                lang={lang}
-              />
-            )}
-
-            {activeWorkerTab === 'alerts' && (
-              <WorkerAlerts
-                alerts={alerts}
-                zones={zones}
-                selectedZoneId={selectedZoneId}
-                lang={lang}
-                onRefreshBreaks={loadData}
-                todayBreakCount={todayBreakCount}
-              />
-            )}
-
-            {/* Worker Mobile-first Bottom Navigation Tabs */}
-            <BottomNav
-              activeTab={activeWorkerTab}
-              setActiveTab={setActiveWorkerTab}
-              lang={lang}
-              alertsCount={alerts.filter((a) => a.level === 'extreme').length}
-            />
+        {/* Pinned Dismissible Risk Alert Banner under Top Bar (Moderate / High / Extreme) */}
+        {showPinnedAlertBanner && activeRisk && pinnedBannerToken && pinnedBannerAdvice && (
+          <div
+            role="alert"
+            className={`w-full border-b ${pinnedBannerToken.bannerClass} transition-colors duration-200`}
+          >
+            <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                <RiskBadge risk={activeRisk} lang={lang} compact />
+                <p className="text-sm font-semibold leading-snug line-clamp-2 sm:line-clamp-1">
+                  {pinnedBannerAdvice.advice}
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {activeWorkerTab !== 'alerts' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveWorkerTab('alerts')}
+                    className="min-h-[44px] px-3 rounded-xl bg-black/10 dark:bg-white/10 hover:bg-black/15 dark:hover:bg-white/15 text-xs font-extrabold whitespace-nowrap cursor-pointer transition"
+                  >
+                    {lang === 'ta' ? 'விவரம்' : 'Details'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAlertBannerDismissed(true)}
+                  aria-label={lang === 'ta' ? 'எச்சரிக்கையை மூடு' : 'Dismiss alert banner'}
+                  className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" strokeWidth={2} />
+                </button>
+              </div>
+            </div>
           </div>
         )}
-      </main>
 
-      {/* Offline Toast Indicator */}
-      <OfflineIndicator lang={lang} />
-    </div>
+        {/* Main Content Area */}
+        <main className={`flex-1 w-full ${isWorkerMapFullscreen ? 'min-h-0 pb-[68px]' : ''}`}>
+          {isAuthority ? (
+            /* Read-Only GCC Authority Portal (/authority) */
+            <AuthorityDashboard lang={lang} />
+          ) : loading && zones.length === 0 ? (
+            /* Weather-Product Loading Skeleton */
+            <div
+              className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-28"
+              aria-busy="true"
+              aria-label={
+                lang === 'ta'
+                  ? 'சென்னை வானிலை தகவல்கள் பெறப்படுகின்றன'
+                  : 'Loading Chennai heat conditions'
+              }
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 space-y-6">
+                  <div className="hg-skeleton h-64 w-full rounded-[20px]" />
+                  <div className="flex gap-3 overflow-hidden">
+                    {Array.from({ length: 6 }).map((_, idx) => (
+                      <div key={idx} className="hg-skeleton h-32 w-[86px] shrink-0 rounded-2xl" />
+                    ))}
+                  </div>
+                </div>
+                <div className="lg:col-span-5 grid grid-cols-2 gap-4 content-start">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <div key={idx} className="hg-skeleton h-28 w-full rounded-[18px]" />
+                  ))}
+                </div>
+              </div>
+              {error && (
+                <div className="hg-card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-amber-300 dark:border-amber-700/70">
+                  <div className="flex items-center gap-3">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <p className="text-sm font-semibold text-[var(--hg-text)]">{error}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => loadData()}
+                    className="min-h-[48px] px-4 rounded-xl bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>{lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Outdoor Worker View */
+            <div className={isWorkerMapFullscreen ? 'h-full w-full' : ''}>
+              {showSettings ? (
+                <WorkerSettings
+                  profile={userProfile}
+                  savedLocation={savedLocation}
+                  heatNotifyEnabled={heatNotifyEnabled}
+                  onToggleHeatNotify={handleToggleHeatNotify}
+                  lang={lang}
+                  onChangeLang={setLang}
+                  onProfileUpdated={handleSettingsUpdated}
+                  onAccountDeleted={handleAccountDeleted}
+                  onClose={() => setShowSettings(false)}
+                />
+              ) : (
+                <>
+                  {activeWorkerTab === 'home' && (
+                    <WorkerHome
+                      zones={zones}
+                      selectedZoneId={selectedZoneId}
+                      onSelectZone={handleSelectZoneManual}
+                      lang={lang}
+                      setLang={setLang}
+                      onAutoDetectLocation={handleAutoDetectLocation}
+                      isLocating={isLocating}
+                      userCoords={userCoords}
+                      locationWeather={locationWeather}
+                      locationWeatherStatus={locationWeatherStatus}
+                      locationMessage={locationMessage}
+                      onRefreshLocationWeather={handleRefreshLocationWeather}
+                      onNavigateTab={(tab) => setActiveWorkerTab(tab)}
+                      reliefPoints={reliefPoints}
+                      todayBreakCount={todayBreakCount}
+                    />
+                  )}
+
+                  {activeWorkerTab === 'map' && (
+                    <WorkerMap
+                      zones={zones}
+                      reliefPoints={reliefPoints}
+                      selectedZoneId={selectedZoneId}
+                      onSelectZone={handleSelectZoneManual}
+                      lang={lang}
+                      userCoords={userCoords}
+                      locationWeather={locationWeather}
+                      locationWeatherStatus={locationWeatherStatus}
+                      onLocateMe={handleAutoDetectLocation}
+                      isLocating={isLocating}
+                      locationMessage={locationMessage}
+                      onNavigateTab={(tab) => setActiveWorkerTab(tab)}
+                    />
+                  )}
+
+                  {activeWorkerTab === 'coolroute' && (
+                    <WorkerCoolRoute
+                      zones={zones}
+                      reliefPoints={reliefPoints}
+                      selectedZoneId={selectedZoneId}
+                      userCoords={userCoords}
+                      onLocateMe={handleAutoDetectLocation}
+                      isLocating={isLocating}
+                      lang={lang}
+                    />
+                  )}
+
+                  {activeWorkerTab === 'nearby' && (
+                    <WorkerNearby
+                      reliefPoints={reliefPoints}
+                      zones={zones}
+                      selectedZoneId={selectedZoneId}
+                      userCoords={userCoords}
+                      lang={lang}
+                    />
+                  )}
+
+                  {activeWorkerTab === 'alerts' && (
+                    <WorkerAlerts
+                      alerts={alerts}
+                      zones={zones}
+                      selectedZoneId={selectedZoneId}
+                      lang={lang}
+                      onRefreshBreaks={loadData}
+                      todayBreakCount={todayBreakCount}
+                    />
+                  )}
+                </>
+              )}
+
+              {/* Worker Mobile-first Bottom Navigation Tabs */}
+              <BottomNav
+                activeTab={activeWorkerTab}
+                setActiveTab={(tab) => {
+                  setShowSettings(false);
+                  setActiveWorkerTab(tab);
+                }}
+                lang={lang}
+                alertsCount={alerts.filter((a) => a.level === 'extreme').length}
+              />
+            </div>
+          )}
+        </main>
+
+        {/* Offline Toast Indicator */}
+        <OfflineIndicator lang={lang} />
+      </div>
     </ErrorBoundary>
   );
 }

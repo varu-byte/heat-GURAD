@@ -38,13 +38,11 @@ export const PlaceSearchInput: React.FC<Props> = ({
   const [remoteResults, setRemoteResults] = useState<GeocodePlaceResult[]>([]);
   const [searching, setSearching] = useState(false);
 
-  // Sync displayed text whenever parent updates selection (GPS, swap, map tap)
   useEffect(() => {
     setQuery(value.label);
     setIsDirty(false);
   }, [value.id, value.label, value.lat, value.lng]);
 
-  // Dismiss dropdown on outside click
   useEffect(() => {
     const handlePointerDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -57,7 +55,6 @@ export const PlaceSearchInput: React.FC<Props> = ({
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [value.label]);
 
-  // Instant local filtering of GPS, Chennai zones, monitored locations & verified relief spots
   const filteredLocal = useMemo(() => {
     const q = isDirty ? query.trim().toLowerCase() : '';
     if (!q) return localOptions.slice(0, 10);
@@ -69,7 +66,6 @@ export const PlaceSearchInput: React.FC<Props> = ({
       .slice(0, 6);
   }, [localOptions, query, isDirty]);
 
-  // Debounced street/landmark search via /api/geocode (Nominatim Chennai proxy)
   useEffect(() => {
     if (!isOpen || !isDirty) {
       setRemoteResults([]);
@@ -87,12 +83,8 @@ export const PlaceSearchInput: React.FC<Props> = ({
     setSearching(true);
     const timer = setTimeout(() => {
       searchChennaiPlaces(trimmed, controller.signal)
-        .then((res) => {
-          setRemoteResults(res);
-        })
-        .catch(() => {
-          setRemoteResults([]);
-        })
+        .then((res) => setRemoteResults(res))
+        .catch(() => setRemoteResults([]))
         .finally(() => {
           if (!controller.signal.aborted) setSearching(false);
         });
@@ -112,16 +104,21 @@ export const PlaceSearchInput: React.FC<Props> = ({
   };
 
   return (
-    <div ref={containerRef} className="space-y-1 relative">
+    <div ref={containerRef} className="space-y-1.5 relative">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-[11px] font-bold uppercase text-stone-500 dark:text-stone-400">
+        <label
+          htmlFor={id}
+          className="text-xs font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)]"
+        >
           {label}
         </label>
         <button
           type="button"
           onClick={onTogglePickOnMap}
-          className={`text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 ${
-            isPickingOnMap ? 'text-orange-600 underline' : 'text-blue-600 dark:text-blue-400'
+          className={`text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+            isPickingOnMap
+              ? 'text-red-600 dark:text-red-400 underline'
+              : 'text-[#1B2340] dark:text-amber-300 hover:underline'
           }`}
         >
           {isPickingOnMap ? 'Tap map to set...' : 'Pick on map'}
@@ -129,7 +126,10 @@ export const PlaceSearchInput: React.FC<Props> = ({
       </div>
 
       <div className="relative">
-        <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search
+          className="w-4 h-4 text-[var(--hg-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+          strokeWidth={1.75}
+        />
         <input
           id={id}
           type="text"
@@ -138,9 +138,7 @@ export const PlaceSearchInput: React.FC<Props> = ({
           aria-autocomplete="list"
           value={query}
           placeholder={placeholder}
-          onFocus={() => {
-            setIsOpen(true);
-          }}
+          onFocus={() => setIsOpen(true)}
           onChange={(e) => {
             setQuery(e.target.value);
             setIsDirty(true);
@@ -165,11 +163,11 @@ export const PlaceSearchInput: React.FC<Props> = ({
               }
             }
           }}
-          className="w-full min-h-[42px] rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-950 pl-8 pr-8 py-2 text-xs font-bold text-stone-900 dark:text-stone-100 placeholder:font-normal placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500"
+          className="w-full min-h-[48px] rounded-xl border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] pl-10 pr-10 py-2 text-sm font-semibold text-[var(--hg-text)] placeholder:font-normal placeholder:text-[var(--hg-text-muted)]"
         />
 
         {searching ? (
-          <Loader2 className="w-3.5 h-3.5 text-orange-500 animate-spin absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Loader2 className="w-4 h-4 text-amber-500 animate-spin absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         ) : (
           query.length > 0 && (
             <button
@@ -180,20 +178,19 @@ export const PlaceSearchInput: React.FC<Props> = ({
                 setIsOpen(true);
               }}
               aria-label={`Clear ${label}`}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--hg-text-muted)] hover:text-[var(--hg-text)] cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           )
         )}
       </div>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 max-h-64 overflow-y-auto rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 shadow-xl divide-y divide-stone-100 dark:divide-stone-800">
-          {/* Remote OpenStreetMap street & landmark search hits */}
+        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 max-h-64 overflow-y-auto rounded-2xl bg-[var(--hg-surface)] border border-[var(--hg-border-strong)] shadow-2xl divide-y divide-[var(--hg-border)]">
           {remoteResults.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-bold text-stone-400 dark:text-stone-500 bg-stone-50/80 dark:bg-stone-950/60">
+              <div className="px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[var(--hg-text-muted)] bg-[var(--hg-surface-muted)]">
                 Streets &amp; Landmarks (Chennai)
               </div>
               {remoteResults.map((item) => (
@@ -208,14 +205,14 @@ export const PlaceSearchInput: React.FC<Props> = ({
                       label: item.label,
                     })
                   }
-                  className="w-full min-h-[44px] px-3 py-2 text-left hover:bg-orange-50 dark:hover:bg-stone-800 transition flex items-start gap-2 cursor-pointer"
+                  className="w-full min-h-[48px] px-3.5 py-2.5 text-left hover:bg-[var(--hg-surface-muted)] transition flex items-start gap-2.5 cursor-pointer"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-orange-600 shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" strokeWidth={1.75} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+                    <span className="block text-sm font-bold text-[var(--hg-text)] truncate">
                       {item.label}
                     </span>
-                    <span className="block text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                    <span className="block text-xs text-[var(--hg-text-muted)] truncate">
                       {item.sublabel}
                     </span>
                   </span>
@@ -224,23 +221,24 @@ export const PlaceSearchInput: React.FC<Props> = ({
             </div>
           )}
 
-          {/* Local instant matches: GPS, Zones, Verified Relief Spots */}
           {filteredLocal.length > 0 && (
             <div>
-              <div className="px-3 py-1.5 text-[10px] font-bold text-stone-400 dark:text-stone-500 bg-stone-50/80 dark:bg-stone-950/60">
-                {isDirty && query.trim() ? 'Matching Zones & Verified Relief Spots' : 'Quick Picks — Zones & Relief Spots'}
+              <div className="px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[var(--hg-text-muted)] bg-[var(--hg-surface-muted)]">
+                {isDirty && query.trim()
+                  ? 'Matching Zones & Relief Spots'
+                  : 'Quick Picks — Zones & Relief Spots'}
               </div>
               {filteredLocal.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => handleChoose(opt)}
-                  className="w-full min-h-[44px] px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800 transition flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full min-h-[48px] px-3.5 py-2.5 text-left hover:bg-[var(--hg-surface-muted)] transition flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="text-xs font-semibold text-stone-800 dark:text-stone-100 truncate">
+                  <span className="text-sm font-semibold text-[var(--hg-text)] truncate">
                     {opt.label}
                   </span>
-                  <span className="text-[10px] text-stone-400 dark:text-stone-500 whitespace-nowrap shrink-0">
+                  <span className="text-xs text-[var(--hg-text-muted)] whitespace-nowrap shrink-0">
                     {opt.group}
                   </span>
                 </button>
@@ -249,8 +247,8 @@ export const PlaceSearchInput: React.FC<Props> = ({
           )}
 
           {!searching && filteredLocal.length === 0 && remoteResults.length === 0 && (
-            <div className="px-3 py-3 text-xs text-stone-500 dark:text-stone-400">
-              No places found for &ldquo;{query}&rdquo;. Try a Chennai road, area, or landmark name, or tap &ldquo;Pick on map&rdquo;.
+            <div className="px-4 py-3 text-sm text-[var(--hg-text-muted)]">
+              No places found for &ldquo;{query}&rdquo;. Try another Chennai street or tap Pick on map.
             </div>
           )}
         </div>

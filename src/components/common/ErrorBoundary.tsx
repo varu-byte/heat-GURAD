@@ -52,35 +52,35 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-stone-100 dark:bg-stone-950 p-4">
-          <div className="max-w-md w-full bg-white dark:bg-stone-900 border border-rose-300 dark:border-rose-800 rounded-2xl p-6 shadow-lg space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5" />
+        <div className="min-h-screen flex items-center justify-center bg-[var(--hg-bg)] text-[var(--hg-text)] p-4">
+          <div className="max-w-md w-full hg-card p-6 space-y-5 border-red-300 dark:border-red-800/70">
+            <div className="flex items-center gap-3.5">
+              <div className="h-12 w-12 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-300 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-6 h-6" strokeWidth={1.75} />
               </div>
               <div>
-                <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
+                <h2 className="text-lg font-extrabold text-[var(--hg-text)]">
                   Something went wrong
                 </h2>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  HeatGuard encountered a recoverable runtime issue.
+                <p className="text-sm text-[var(--hg-text-muted)]">
+                  Chennai Heat Guard hit a recoverable issue.
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 p-3 text-xs text-rose-900 dark:text-rose-200 space-y-1">
-              <p className="font-semibold">{this.state.message}</p>
+            <div className="rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 p-4 text-sm text-red-950 dark:text-red-200 space-y-1">
+              <p className="font-bold">{this.state.message}</p>
               {this.state.details && (
-                <p className="text-[11px] opacity-80 break-words">{this.state.details}</p>
+                <p className="text-xs opacity-85 break-words">{this.state.details}</p>
               )}
             </div>
 
             <button
               type="button"
               onClick={this.handleReset}
-              className="w-full py-2.5 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-orange-600 dark:hover:bg-orange-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full min-h-[48px] px-4 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold flex items-center justify-center gap-2 transition cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-4 h-4" strokeWidth={2} />
               <span>Reload View</span>
             </button>
           </div>

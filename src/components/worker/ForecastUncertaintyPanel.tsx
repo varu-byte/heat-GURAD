@@ -6,7 +6,7 @@ import {
   Language,
 } from '../../types';
 import { fetchExtendedForecast } from '../../services/intelligenceApi';
-import { RISK_CONFIG } from '../../utils/heatIndex';
+import { Card, RiskBadge } from '../ui';
 import {
   AlertTriangle,
   Calendar,
@@ -70,11 +70,9 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
   const activeHour: ExtendedForecastHour | null = useMemo(() => {
     if (hours.length === 0) return null;
     if (hoveredIdx !== null && hours[hoveredIdx]) return hours[hoveredIdx];
-    // Default to peak Heat Index hour in horizon
     return hours.reduce((best, cur) => (cur.heatIndex > best.heatIndex ? cur : best), hours[0]);
   }, [hours, hoveredIdx]);
 
-  // SVG chart coordinate math
   const chart = useMemo(() => {
     if (hours.length < 2) return null;
     const width = 680;
@@ -156,7 +154,7 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
     if (data.uncertaintySource === 'open-meteo-ensemble') {
       return {
         label: lang === 'ta' ? 'பல்-மாதிரி வரம்பு' : 'Ensemble Spread Range',
-        cls: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+        cls: 'bg-indigo-500/12 text-indigo-800 dark:text-indigo-200 border-indigo-500/30',
       };
     }
     if (data.uncertaintySource === 'empirical-calibration') {
@@ -165,47 +163,52 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
           lang === 'ta'
             ? `வரலாற்று அளவுத்திருத்தம் (±${data.calibration.maeHeatIndexC}°C MAE)`
             : `Calibrated MAE (±${data.calibration.maeHeatIndexC}°C)`,
-        cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        cls: 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-200 border-emerald-500/30',
       };
     }
     return {
       label: lang === 'ta' ? 'அளவுத்திருத்தம் இல்லாத மதிப்பீடு' : 'Uncalibrated Estimate',
-      cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+      cls: 'bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/35',
     };
   }, [data, lang]);
 
   return (
-    <section className="bg-white dark:bg-stone-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-stone-200 dark:border-stone-800 space-y-4">
-      {/* Section Header & Horizon Selector */}
+    <Card as="section" className="space-y-4">
+      {/* Header & Horizon Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <TrendingUp className="w-4 h-4 text-orange-500 shrink-0" />
-            <h2 className="text-sm sm:text-base font-black text-stone-900 dark:text-stone-100">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-[var(--hg-text-secondary)] shrink-0" strokeWidth={1.75} />
+            <h2 className="text-base font-extrabold text-[var(--hg-text)]">
               {lang === 'ta'
-                ? '24h / 48h / 72h வெப்ப முன்னறிவிப்பு & நிச்சயமற்ற நிலை'
-                : '24h / 48h / 72h Forecast With Uncertainty'}
+                ? '24h / 48h / 72h வெப்ப முன்னறிவிப்பு'
+                : '24h / 48h / 72h Forecast Outlook'}
             </h2>
           </div>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+          <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">
             {locationLabel} ·{' '}
             {lang === 'ta'
               ? 'நீண்ட நேர முன்னறிவிப்புகளில் நிச்சயமற்ற தன்மை அதிகரிக்கும்'
-              : 'Longer-range forecasts carry wider uncertainty and are not guaranteed'}
+              : 'Uncertainty range widens over longer horizons'}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 self-start sm:self-auto">
-          <div className="inline-flex items-center rounded-xl bg-stone-100 dark:bg-stone-800 p-1 border border-stone-200 dark:border-stone-700">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div
+            role="group"
+            aria-label="Forecast horizon"
+            className="inline-flex items-center rounded-xl bg-[var(--hg-surface-muted)] p-1 border border-[var(--hg-border)]"
+          >
             {([24, 48, 72] as ForecastHorizon[]).map((h) => (
               <button
                 key={h}
                 type="button"
                 onClick={() => setHorizon(h)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                aria-pressed={horizon === h}
+                className={`min-h-[40px] px-3 rounded-lg text-xs font-extrabold transition cursor-pointer tabular-nums ${
                   horizon === h
-                    ? 'bg-orange-600 text-white shadow-xs'
-                    : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+                    ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] shadow-xs'
+                    : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
                 }`}
               >
                 {h}h
@@ -217,128 +220,120 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
             type="button"
             onClick={() => setReloadNonce((n) => n + 1)}
             disabled={loading}
-            className="p-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-700 cursor-pointer disabled:opacity-50"
             aria-label="Refresh extended forecast"
+            className="min-h-[48px] min-w-[48px] rounded-xl border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)] flex items-center justify-center cursor-pointer disabled:opacity-50 transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
           </button>
         </div>
       </div>
 
-      {/* Loading / Error State */}
+      {/* Loading Skeleton */}
       {loading && !data && (
-        <div className="flex items-center justify-center py-8 gap-2 text-xs text-stone-500">
-          <RefreshCw className="w-4 h-4 animate-spin text-orange-500" />
-          <span>Loading {horizon}h forecast &amp; ensemble spread...</span>
+        <div className="space-y-3" aria-busy="true">
+          <div className="hg-skeleton h-16 w-full" />
+          <div className="hg-skeleton h-44 w-full" />
         </div>
       )}
 
+      {/* Error State */}
       {error && (
-        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-sm text-amber-950 dark:text-amber-100 flex items-center justify-between gap-3">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setReloadNonce((n) => n + 1)}
-            className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold cursor-pointer shrink-0"
+            className="min-h-[44px] px-4 rounded-xl bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] text-xs font-bold cursor-pointer shrink-0"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* Main Content when Data Available */}
       {data && hours.length > 0 && (
         <>
-          {/* Source & Uncertainty Status Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          {/* Source & Series Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               {uncertaintyBadge && (
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border ${uncertaintyBadge.cls}`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold border ${uncertaintyBadge.cls}`}
                 >
-                  <Info className="w-3.5 h-3.5" />
+                  <Info className="w-3.5 h-3.5" strokeWidth={1.75} />
                   {uncertaintyBadge.label}
                 </span>
               )}
-              <span className="text-stone-500 dark:text-stone-400 tabular-nums">
-                {data.calibration.pairedSamplesCount > 0
-                  ? `${data.calibration.pairedSamplesCount} paired obs logged`
-                  : '0 paired obs logged yet'}
+              <span className="text-[var(--hg-text-muted)] tabular-nums">
+                {data.calibration.pairedSamplesCount} paired obs
               </span>
             </div>
 
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--hg-text-secondary)] cursor-pointer min-h-[36px]">
               <input
                 type="checkbox"
                 checked={showAirTempSeries}
                 onChange={(e) => setShowAirTempSeries(e.target.checked)}
-                className="accent-orange-600 rounded"
+                className="h-4 w-4 accent-[#1B2340] dark:accent-amber-400 rounded"
               />
-              <span>Show Air Temp line</span>
+              <span>{lang === 'ta' ? 'காற்று வெப்பநிலை கோடு' : 'Show Air Temp'}</span>
             </label>
           </div>
 
-          {/* Active / Hovered Hour Inspection Strip */}
+          {/* Active Hour Inspection Bar */}
           {activeHour && (
-            <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 grid grid-cols-2 sm:grid-cols-5 gap-2 items-center tabular-nums">
+            <div className="p-3.5 rounded-2xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] grid grid-cols-2 sm:grid-cols-5 gap-3 items-center tabular-nums">
               <div>
-                <span className="text-[10px] font-bold uppercase text-stone-500 block">
-                  {hoveredIdx !== null ? 'Selected Hour' : 'Forecast Peak'}
+                <span className="text-[11px] font-bold uppercase text-[var(--hg-text-muted)] block">
+                  {hoveredIdx !== null ? 'Selected' : 'Forecast Peak'}
                 </span>
-                <span className="text-xs font-extrabold text-stone-900 dark:text-stone-100">
+                <span className="text-sm font-extrabold text-[var(--hg-text)]">
                   {activeHour.dayLabel} · {activeHour.hourLabel}
                 </span>
               </div>
 
               <div>
-                <span className="text-[10px] font-bold uppercase text-stone-500 block">
+                <span className="text-[11px] font-bold uppercase text-[var(--hg-text-muted)] block">
                   Feels Like
                 </span>
-                <span className="text-sm font-black text-orange-600 dark:text-orange-400">
+                <span className="text-base font-extrabold text-[var(--hg-text)]">
                   {activeHour.heatIndex}°C
                 </span>
                 {activeHour.heatIndexMin !== null && activeHour.heatIndexMax !== null && (
-                  <span className="block text-[10px] text-stone-500">
-                    Range {activeHour.heatIndexMin}–{activeHour.heatIndexMax}°C
+                  <span className="block text-[11px] text-[var(--hg-text-muted)]">
+                    {activeHour.heatIndexMin}–{activeHour.heatIndexMax}°C
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <Thermometer className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+              <div className="flex items-center gap-2">
+                <Thermometer className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" strokeWidth={1.75} />
                 <div>
-                  <span className="text-[10px] text-stone-500 block">Air Temp</span>
-                  <span className="text-xs font-extrabold text-stone-900 dark:text-stone-100">
+                  <span className="text-[11px] text-[var(--hg-text-muted)] block">Air Temp</span>
+                  <span className="text-sm font-extrabold text-[var(--hg-text)]">
                     {activeHour.temp}°C
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <Droplets className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+              <div className="flex items-center gap-2">
+                <Droplets className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" strokeWidth={1.75} />
                 <div>
-                  <span className="text-[10px] text-stone-500 block">Humidity · Cloud</span>
-                  <span className="text-xs font-extrabold text-stone-900 dark:text-stone-100">
+                  <span className="text-[11px] text-[var(--hg-text-muted)] block">RH · Cloud</span>
+                  <span className="text-sm font-extrabold text-[var(--hg-text)]">
                     {activeHour.humidity}% ·{' '}
-                    <Cloud className="w-3 h-3 inline text-stone-400" />{' '}
+                    <Cloud className="w-3.5 h-3.5 inline text-[var(--hg-text-muted)]" />{' '}
                     {activeHour.cloudCoverPct !== null ? `${activeHour.cloudCoverPct}%` : 'N/A'}
                   </span>
                 </div>
               </div>
 
               <div className="text-left sm:text-right">
-                <span
-                  className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${RISK_CONFIG[activeHour.risk].badgeClass}`}
-                >
-                  {lang === 'ta'
-                    ? RISK_CONFIG[activeHour.risk].labelTa
-                    : RISK_CONFIG[activeHour.risk].labelEn}
-                </span>
+                <RiskBadge risk={activeHour.risk} lang={lang} compact />
               </div>
             </div>
           )}
 
-          {/* Interactive SVG Forecast Curve + Uncertainty Band */}
+          {/* Interactive SVG Forecast Chart */}
           {chart && (
             <div className="w-full overflow-x-auto">
               <svg
@@ -347,11 +342,10 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                 role="img"
                 aria-label={`${horizon}-hour Heat Index forecast with uncertainty band`}
               >
-                {/* Threshold lines (32°C Moderate, 36°C High, 41°C Extreme) */}
                 {[
-                  { val: 32, label: '32°', color: '#eab308' },
-                  { val: 36, label: '36°', color: '#f97316' },
-                  { val: 41, label: '41°', color: '#ef4444' },
+                  { val: 32, label: '32°', color: '#D97706' },
+                  { val: 36, label: '36°', color: '#EA580C' },
+                  { val: 41, label: '41°', color: '#DC2626' },
                 ].map((tLine) => {
                   if (tLine.val < chart.minY || tLine.val > chart.maxY) return null;
                   const y = chart.yAt(tLine.val);
@@ -370,7 +364,7 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                         x={chart.padL - 5}
                         y={y + 3}
                         textAnchor="end"
-                        fontSize="9"
+                        fontSize="10"
                         fill={tLine.color}
                         fontWeight="700"
                       >
@@ -380,7 +374,6 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                   );
                 })}
 
-                {/* Day boundary labels */}
                 {chart.dayMarkers.map(({ h, idx }) => {
                   const x = chart.xAt(idx);
                   return (
@@ -390,14 +383,14 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                         x2={x}
                         y1={chart.padT}
                         y2={chart.height - chart.padB}
-                        stroke="#78716c"
-                        strokeOpacity={0.22}
+                        stroke="#64748B"
+                        strokeOpacity={0.25}
                       />
                       <text
                         x={x + 4}
-                        y={chart.height - 7}
+                        y={chart.height - 6}
                         fontSize="10"
-                        fill="#78716c"
+                        fill="#64748B"
                         fontWeight="700"
                       >
                         {h.dayLabel}
@@ -406,55 +399,58 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                   );
                 })}
 
-                {/* Shaded Uncertainty Band */}
                 {chart.hasRange && chart.bandPath && (
-                  <path d={chart.bandPath} fill="#f97316" fillOpacity={0.18} />
+                  <path d={chart.bandPath} fill="#D97706" fillOpacity={0.18} />
                 )}
 
-                {/* Air Temperature secondary dashed line */}
                 {showAirTempSeries && (
                   <path
                     d={chart.tempLine}
                     fill="none"
-                    stroke="#0284c7"
-                    strokeWidth="1.75"
-                    strokeDasharray="3 3"
+                    stroke="#0284C7"
+                    strokeWidth="2"
+                    strokeDasharray="4 3"
                   />
                 )}
 
-                {/* Primary Feels-Like Heat Index line */}
                 <path
                   d={chart.hiLine}
                   fill="none"
-                  stroke="#ea580c"
-                  strokeWidth="2.5"
+                  stroke="#DC2626"
+                  strokeWidth="2.75"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
 
-                {/* Active hour marker */}
-                {activeHour && (() => {
-                  const idx = hours.indexOf(activeHour);
-                  if (idx < 0) return null;
-                  const cx = chart.xAt(idx);
-                  const cy = chart.yAt(activeHour.heatIndex);
-                  return (
-                    <g>
-                      <line
-                        x1={cx}
-                        x2={cx}
-                        y1={chart.padT}
-                        y2={chart.height - chart.padB}
-                        stroke="#ea580c"
-                        strokeOpacity={0.45}
-                        strokeDasharray="2 2"
-                      />
-                      <circle cx={cx} cy={cy} r={4.5} fill="#ea580c" stroke="#ffffff" strokeWidth={1.5} />
-                    </g>
-                  );
-                })()}
+                {activeHour &&
+                  (() => {
+                    const idx = hours.indexOf(activeHour);
+                    if (idx < 0) return null;
+                    const cx = chart.xAt(idx);
+                    const cy = chart.yAt(activeHour.heatIndex);
+                    return (
+                      <g>
+                        <line
+                          x1={cx}
+                          x2={cx}
+                          y1={chart.padT}
+                          y2={chart.height - chart.padB}
+                          stroke="#DC2626"
+                          strokeOpacity={0.45}
+                          strokeDasharray="2 2"
+                        />
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={5}
+                          fill="#DC2626"
+                          stroke="#ffffff"
+                          strokeWidth={2}
+                        />
+                      </g>
+                    );
+                  })()}
 
-                {/* Invisible interactive scrub columns */}
                 {hours.map((h, idx) => {
                   const colW = (chart.width - chart.padL - chart.padR) / hours.length;
                   return (
@@ -472,104 +468,66 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                   );
                 })}
               </svg>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-stone-500 mt-1">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-3 h-0.5 bg-orange-600 inline-block" /> Feels-like Heat Index
-                  </span>
-                  {chart.hasRange && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-2.5 bg-orange-500/25 border border-orange-500/40 inline-block rounded-xs" />
-                      Uncertainty Range (Min–Max)
-                    </span>
-                  )}
-                  {showAirTempSeries && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 border-t border-dashed border-sky-600 inline-block" />{' '}
-                      Air Temp
-                    </span>
-                  )}
-                </div>
-                <span>Hover or tap chart hours to inspect</span>
-              </div>
             </div>
           )}
 
-          {/* Daily Summary Cards (Expected changes per day) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {data.dailySummaries.map((day) => {
-              const riskCfg = RISK_CONFIG[day.peakRisk];
-              return (
-                <div
-                  key={day.dayIndex}
-                  className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-2 tabular-nums"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 text-xs font-extrabold text-stone-900 dark:text-stone-100">
-                      <Calendar className="w-3.5 h-3.5 text-orange-500" />
-                      {day.dateLabel}
-                    </span>
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${riskCfg.badgeClass}`}>
-                      {day.peakRisk}
+          {/* Daily Summary Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {data.dailySummaries.map((day) => (
+              <div
+                key={day.dayIndex}
+                className="p-3.5 rounded-2xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] space-y-2 tabular-nums"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--hg-text)]">
+                    <Calendar className="w-3.5 h-3.5 text-[var(--hg-text-muted)]" strokeWidth={1.75} />
+                    {day.dateLabel}
+                  </span>
+                  <RiskBadge risk={day.peakRisk} lang={lang} compact />
+                </div>
+
+                <div className="flex items-baseline justify-between">
+                  <div>
+                    <span className="text-[11px] text-[var(--hg-text-muted)] block">Peak Feels Like</span>
+                    <span className="text-xl font-extrabold text-[var(--hg-text)]">
+                      {day.peakHeatIndex}°C
                     </span>
                   </div>
-
-                  <div className="flex items-baseline justify-between">
+                  <div className="text-right text-xs text-[var(--hg-text-secondary)]">
                     <div>
-                      <span className="text-[10px] text-stone-500 block">Peak Feels Like</span>
-                      <span className="text-lg font-black text-stone-900 dark:text-white">
-                        {day.peakHeatIndex}°C
-                      </span>
-                      {day.peakHeatIndexMin !== null && day.peakHeatIndexMax !== null && (
-                        <span className="text-[10px] text-stone-500 ml-1">
-                          ({day.peakHeatIndexMin}–{day.peakHeatIndexMax}°)
-                        </span>
-                      )}
+                      Air {day.minTemp}–{day.peakTemp}°C
                     </div>
-                    <div className="text-right text-[11px] text-stone-600 dark:text-stone-300">
-                      <div>
-                        Air {day.minTemp}–{day.peakTemp}°C
-                      </div>
-                      <div>RH ~{day.avgHumidity}%</div>
-                    </div>
-                  </div>
-
-                  <div className="pt-1.5 border-t border-stone-200/70 dark:border-stone-800 text-[10px] space-y-0.5 text-stone-600 dark:text-stone-400">
-                    <div>
-                      <span className="font-bold text-emerald-700 dark:text-emerald-400">Safer:</span>{' '}
-                      {day.saferWindow}
-                    </div>
-                    <div>
-                      <span className="font-bold text-rose-700 dark:text-rose-400">Risky:</span>{' '}
-                      {day.riskyWindow}
-                      {day.extremeHoursCount > 0 ? ` (${day.extremeHoursCount}h extreme)` : ''}
-                    </div>
+                    <div>RH ~{day.avgHumidity}%</div>
                   </div>
                 </div>
-              );
-            })}
+
+                <div className="pt-2 border-t border-[var(--hg-border)] text-xs space-y-0.5 text-[var(--hg-text-secondary)]">
+                  <div>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-400">Safer:</span>{' '}
+                    {day.saferWindow}
+                  </div>
+                  <div>
+                    <span className="font-bold text-red-700 dark:text-red-400">Risky:</span>{' '}
+                    {day.riskyWindow}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* Transparent Uncertainty & Calibration Explanation */}
-          <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex items-start gap-2.5 text-xs text-stone-600 dark:text-stone-300">
+          <div className="p-3.5 rounded-2xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] flex items-start gap-2.5 text-xs text-[var(--hg-text-secondary)]">
             {data.uncertaintySource === 'uncalibrated' ? (
-              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             ) : (
-              <Info className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+              <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
             )}
             <div className="space-y-1">
-              <p className="font-semibold text-stone-800 dark:text-stone-200">
-                {data.uncertaintyMethodNote}
-              </p>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                {data.calibration.note} Forecast ranges are empirical/ensemble indicators—not
-                guarantees or exact confidence percentages.
-              </p>
+              <p className="font-bold text-[var(--hg-text)]">{data.uncertaintyMethodNote}</p>
+              <p className="text-[var(--hg-text-muted)]">{data.calibration.note}</p>
             </div>
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 };

@@ -9,14 +9,20 @@
     <meta property="og:description" content="Extreme heat exposure protection, real-time Heat Index monitoring, relief points, and compliance platform for outdoor workers and Greater Chennai Corporation." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#ea580c" />
+    <meta name="theme-color" content="#1B2340" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Heat Guard" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400..800&family=Noto+Sans:wght@400..800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <script>
       // Gracefully handle preview environment WebSocket/HMR disconnects
@@ -43,7 +49,7 @@
       });
     </script>
   </head>
-  <body class="bg-stone-100 text-stone-900 antialiased selection:bg-orange-500 selection:text-white dark:bg-stone-950 dark:text-stone-100">
+  <body class="bg-[var(--hg-bg)] text-[var(--hg-text)] antialiased selection:bg-[#1B2340] selection:text-white dark:selection:bg-amber-400 dark:selection:text-[#1B2340]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
