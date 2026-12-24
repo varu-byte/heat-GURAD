@@ -7,7 +7,7 @@ import {
   getChennaiCurrentHour,
   fetchOpenMeteoJson,
   roundCoordKey,
-} from './weather';
+} from './weather.js';
 
 export interface Coordinates {
   lat: number;

@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { AlertDirection, HeatTrend, RiskLevel } from '../src/types';
+import type { AlertDirection, HeatTrend, RiskLevel } from '../src/types';
 
 let geminiClient: GoogleGenAI | null = null;
 

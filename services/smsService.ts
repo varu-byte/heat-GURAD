@@ -1,4 +1,4 @@
-import { SmsDeliveryAttempt, SmsDeliveryRecord } from '../src/types';
+import type { SmsDeliveryAttempt, SmsDeliveryRecord } from '../src/types';
 
 export function maskPhoneNumber(phone: string): string {
   const cleaned = phone.trim();

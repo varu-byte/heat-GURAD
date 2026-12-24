@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import {
+import type {
   CoolRouteOption,
   CoolRouteResponse,
   ReliefPoint,
@@ -12,14 +12,14 @@ import {
   getChennaiCurrentHour,
   getRiskLevel,
   roundCoordKey,
-} from './weather';
+} from './weather.js';
 import {
   computeSegmentBearingDeg,
   estimateAreaShade,
   getSunPositionInfo,
   haversineMeters,
   scoreCoordinateShade,
-} from './shadeEngine';
+} from './shadeEngine.js';
 
 function loadStaticReliefPoints(): ReliefPoint[] {
   try {

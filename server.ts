@@ -13,7 +13,7 @@ import {
   calculateRothfusz,
   getRiskLevel,
   getWeatherStatus,
-} from './services/weather.ts';
+} from './services/weather.js';
 import {
   deleteMonitoredLocation,
   deleteRecipient,
@@ -35,11 +35,11 @@ import {
   updateNotificationSettings,
   upsertMonitoredLocation,
   upsertRecipient,
-} from './services/escalationEngine.ts';
-import { generateAiEscalationAnalysis } from './services/aiAdvisor.ts';
-import { estimateAreaShade } from './services/shadeEngine.ts';
-import { computeCoolRoutes } from './services/coolRouteEngine.ts';
-import { getExtendedForecastWithUncertainty } from './services/forecastService.ts';
+} from './services/escalationEngine.js';
+import { generateAiEscalationAnalysis } from './services/aiAdvisor.js';
+import { estimateAreaShade } from './services/shadeEngine.js';
+import { computeCoolRoutes } from './services/coolRouteEngine.js';
+import { getExtendedForecastWithUncertainty } from './services/forecastService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

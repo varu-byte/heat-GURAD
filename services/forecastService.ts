@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import {
+import type {
   ExtendedForecastHour,
   ExtendedForecastResponse,
   ForecastCalibrationSummary,
@@ -12,7 +12,7 @@ import {
   fetchOpenMeteoJson,
   getRiskLevel,
   roundCoordKey,
-} from './weather';
+} from './weather.js';
 
 const RUNTIME_DIR = process.env.VERCEL
   ? path.join('/tmp', '.runtime')

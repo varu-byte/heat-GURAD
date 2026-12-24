@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import {
+import type {
   AlertDirection,
   AlertHistoryEvent,
   AlertStateRecord,
@@ -20,9 +20,9 @@ import {
   fetchOpenMeteoJson,
   getChennaiCurrentHour,
   getRiskLevel,
-} from './weather';
-import { buildDeterministicSafetyProtocol, generateAiEscalationAnalysis } from './aiAdvisor';
-import { dispatchSmsWithRetry, getSmsGatewayConfigStatus, maskPhoneNumber } from './smsService';
+} from './weather.js';
+import { buildDeterministicSafetyProtocol, generateAiEscalationAnalysis } from './aiAdvisor.js';
+import { dispatchSmsWithRetry, getSmsGatewayConfigStatus, maskPhoneNumber } from './smsService.js';
 
 const RUNTIME_DIR = process.env.VERCEL
   ? path.join('/tmp', '.runtime')

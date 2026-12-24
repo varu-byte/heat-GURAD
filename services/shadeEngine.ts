@@ -5,7 +5,7 @@ import * as SunCalc from 'suncalc';
 const sunCalcApi =
   (SunCalc as unknown as { default?: typeof SunCalc }).default || SunCalc;
 
-import {
+import type {
   EstimatedShadowPolygon,
   ReliefPoint,
   ShadePredictionResponse,
