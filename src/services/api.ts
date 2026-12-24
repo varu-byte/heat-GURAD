@@ -16,9 +16,30 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = 12000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Request timed out');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchAllZones(): Promise<ZoneDetail[]> {
   try {
-    const res = await fetch('/api/zones', { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout('/api/zones', {
+      headers: { Accept: 'application/json' },
+    });
     const data = await parseJsonResponse<ZoneDetail[]>(res);
     try {
       localStorage.setItem(STORAGE_KEY_ZONES, JSON.stringify(data));

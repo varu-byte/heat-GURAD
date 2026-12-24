@@ -209,9 +209,28 @@ export const WorkerHome: React.FC<Props> = ({
 
   if (!currentZone) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-4">
-        <div className="hg-skeleton h-64 w-full rounded-[20px]" />
-        <div className="hg-skeleton h-32 w-full rounded-[18px]" />
+      <div className="max-w-xl mx-auto px-4 sm:px-6 py-10 pb-28">
+        <Card className="text-center space-y-4 border-amber-300 dark:border-amber-700/70">
+          <AlertTriangle className="w-8 h-8 text-amber-600 dark:text-amber-400 mx-auto" />
+          <div className="space-y-1">
+            <h2 className="text-lg font-extrabold text-[var(--hg-text)]">
+              {lang === 'ta' ? 'பகுதித் தகவல்கள் கிடைக்கவில்லை' : 'No Heat Readings Available'}
+            </h2>
+            <p className="text-sm text-[var(--hg-text-secondary)]">
+              {lang === 'ta'
+                ? 'நேரடி வானிலைத் தகவல்களைப் பெற மீண்டும் முயற்சிக்கவும்.'
+                : 'Live heat zone readings could not be loaded right now.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleRetryWeather}
+            className="min-h-[48px] px-5 rounded-xl bg-[#1B2340] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRetrying ? 'animate-spin' : ''}`} />
+            <span>{lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}</span>
+          </button>
+        </Card>
       </div>
     );
   }

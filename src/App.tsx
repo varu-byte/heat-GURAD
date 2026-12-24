@@ -175,8 +175,11 @@ export default function App() {
       }
 
       try {
-        const user = await ensureAnonymousUser();
-        const profile = await getOwnUserProfile(user.uid);
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Onboarding check timed out')), 8000)
+        );
+        const user = await Promise.race([ensureAnonymousUser(), timeoutPromise]);
+        const profile = await Promise.race([getOwnUserProfile(user.uid), timeoutPromise]);
         if (cancelled) return;
 
         if (profile) {
@@ -201,9 +204,9 @@ export default function App() {
         }
       } catch {
         if (cancelled) return;
-        // Offline fallback if this device already completed sign-up previously
+        // Fallback if this device already completed sign-up previously
         const savedUid = localStorage.getItem(ONBOARDING_STORAGE_KEY);
-        if (!navigator.onLine && savedUid) {
+        if (savedUid) {
           setOnboardingState('ready');
         } else {
           setUserProfile(null);
@@ -218,34 +221,48 @@ export default function App() {
     };
   }, [isAuthority]);
 
-  // Load worker data resiliently
+  // Load worker data resiliently — always clears loading in finally
   const loadData = useCallback(async () => {
-    const [zonesRes, reliefRes, alertsRes, breaksRes] = await Promise.allSettled([
-      fetchAllZones(),
-      fetchReliefPoints(),
-      fetchAlerts(),
-      fetchBreaks(),
-    ]);
+    try {
+      const [zonesRes, reliefRes, alertsRes, breaksRes] = await Promise.allSettled([
+        fetchAllZones(),
+        fetchReliefPoints(),
+        fetchAlerts(),
+        fetchBreaks(),
+      ]);
 
-    if (zonesRes.status === 'fulfilled') {
-      setZones(zonesRes.value);
-      setError(null);
-    } else {
-      console.warn('Unable to fetch zones:', zonesRes.reason);
-      setError('Unable to fetch live heat data. Showing cached readings if available.');
-    }
+      if (zonesRes.status === 'fulfilled' && zonesRes.value.length > 0) {
+        setZones(zonesRes.value);
+        setError(null);
+      } else {
+        const reason =
+          zonesRes.status === 'rejected'
+            ? zonesRes.reason instanceof Error
+              ? zonesRes.reason.message
+              : String(zonesRes.reason || 'Request failed')
+            : 'No heat zones returned by server';
+        console.warn('Unable to fetch zones:', reason);
+        setError(
+          `Unable to load live heat data (${reason}). Please check your connection or try again.`
+        );
+      }
 
-    if (reliefRes.status === 'fulfilled') {
-      setReliefPoints(reliefRes.value);
+      if (reliefRes.status === 'fulfilled') {
+        setReliefPoints(reliefRes.value);
+      }
+      if (alertsRes.status === 'fulfilled') {
+        setAlerts(alertsRes.value);
+      }
+      if (breaksRes.status === 'fulfilled') {
+        setTodayBreakCount(breaksRes.value.total_today || 0);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unexpected network error';
+      console.warn('Unexpected error loading worker data:', msg);
+      setError(`Unable to load heat data (${msg}). Please try again.`);
+    } finally {
+      setLoading(false);
     }
-    if (alertsRes.status === 'fulfilled') {
-      setAlerts(alertsRes.value);
-    }
-    if (breaksRes.status === 'fulfilled') {
-      setTodayBreakCount(breaksRes.value.total_today || 0);
-    }
-
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -638,7 +655,10 @@ export default function App() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => loadData()}
+                    onClick={() => {
+                      setLoading(true);
+                      loadData();
+                    }}
                     className="min-h-[48px] px-4 rounded-xl bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" />
@@ -646,6 +666,43 @@ export default function App() {
                   </button>
                 </div>
               )}
+            </div>
+          ) : !loading && zones.length === 0 && !showSettings ? (
+            /* Visible Error State when fetch failed and no cached zones exist */
+            <div className="max-w-xl mx-auto px-4 sm:px-6 py-12 pb-28">
+              <div
+                role="alert"
+                className="hg-card p-6 sm:p-8 space-y-5 border-red-300 dark:border-red-800/70 text-center"
+              >
+                <div className="h-14 w-14 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
+                  <AlertTriangle className="w-7 h-7" strokeWidth={1.75} />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-xl font-extrabold text-[var(--hg-text)]">
+                    {lang === 'ta'
+                      ? 'வெப்பத் தகவல்களைப் பெற முடியவில்லை'
+                      : 'Unable to Load Heat Data'}
+                  </h2>
+                  <p className="text-sm sm:text-base text-[var(--hg-text-secondary)] leading-relaxed">
+                    {error ||
+                      (lang === 'ta'
+                        ? 'சேவையகத்துடன் இணைக்க முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.'
+                        : 'Could not connect to the weather API. Please check your connection and try again.')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    setError(null);
+                    loadData();
+                  }}
+                  className="min-h-[48px] px-6 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" strokeWidth={2} />
+                  <span>{lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}</span>
+                </button>
+              </div>
             </div>
           ) : (
             /* Outdoor Worker View */
