@@ -346,10 +346,7 @@ export const WorkerAlerts: React.FC<Props> = ({
           };
 
   return (
-    <div
-      className="max-w-5xl mx-auto px-4 sm:px-8 py-5 sm:py-8 space-y-7 sm:space-y-8"
-      style={{ paddingBottom: 'calc(7.5rem + env(safe-area-inset-bottom))' }}
-    >
+    <div className="max-w-5xl mx-auto px-4 sm:px-8 py-5 sm:py-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12 space-y-7 sm:space-y-8">
       {/* Page Title */}
       <div>
         <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--hg-text)] flex items-center gap-2.5">

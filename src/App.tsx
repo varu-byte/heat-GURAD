@@ -680,6 +680,9 @@ export default function App() {
               setShowSettings((prev) => !prev);
             })
           }
+          activeWorkerTab={activeWorkerTab}
+          onSelectWorkerTab={handleNavigateWorkerTab}
+          alertsCount={alerts.filter((a) => a.level === 'extreme').length}
         />
 
         {/* Pinned Dismissible Risk Alert Banner under Top Bar (Moderate / High / Extreme) */}
@@ -719,7 +722,13 @@ export default function App() {
         )}
 
         {/* Main Content Area */}
-        <main className={`flex-1 w-full ${isWorkerMapFullscreen ? 'min-h-0 pb-[68px]' : ''}`}>
+        <main
+          className={`flex-1 w-full ${
+            isWorkerMapFullscreen
+              ? 'min-h-0 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-0'
+              : ''
+          }`}
+        >
           {isAuthority ? (
             /* Read-Only GCC Authority Portal (/authority) */
             <Suspense fallback={routeFallback}>

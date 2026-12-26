@@ -274,7 +274,7 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
           };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-6">
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12 space-y-6">
       {/* Header + Back Button */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">

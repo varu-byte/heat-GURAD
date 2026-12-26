@@ -64,7 +64,7 @@ export const BottomNav: React.FC<Props> = ({
   return (
     <nav
       aria-label={lang === 'ta' ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
-      className="fixed bottom-0 left-0 right-0 z-40 hg-glass border-t border-[var(--hg-border-strong)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 hg-glass border-t border-[var(--hg-border-strong)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     >
       <div className="max-w-2xl mx-auto grid grid-cols-5 gap-1 px-1.5 py-1.5">
         {tabs.map((tab) => {

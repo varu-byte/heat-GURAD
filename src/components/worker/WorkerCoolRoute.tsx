@@ -481,10 +481,7 @@ export const WorkerCoolRoute: React.FC<Props> = ({
   };
 
   return (
-    <div
-      className="max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8 space-y-7 sm:space-y-8"
-      style={{ paddingBottom: 'calc(7.5rem + env(safe-area-inset-bottom))' }}
-    >
+    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12 space-y-7 sm:space-y-8">
       {/* Calm Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>

@@ -340,10 +340,7 @@ export const WorkerHome: React.FC<Props> = ({
   const extraAdviceActions = advice.actions.slice(2);
 
   return (
-    <div
-      className="max-w-5xl mx-auto px-4 sm:px-8 py-5 sm:py-8 space-y-7 sm:space-y-9"
-      style={{ paddingBottom: 'calc(7.5rem + env(safe-area-inset-bottom))' }}
-    >
+    <div className="max-w-5xl mx-auto px-4 sm:px-8 py-5 sm:py-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12 space-y-7 sm:space-y-9">
       {/* Location Fallback Notice (if GPS denied/unavailable) */}
       {locationMessage && (
         <div

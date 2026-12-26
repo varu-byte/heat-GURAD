@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  Bell,
+  Compass,
   Eye,
   HardHat,
+  Home,
   LocateFixed,
+  Map,
   MapPin,
   Moon,
+  Route,
   Settings,
   ShieldAlert,
   SlidersHorizontal,
@@ -16,6 +21,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Language, ZoneDetail } from '../types';
+import { WorkerTab } from './worker/BottomNav';
 import { TRANSLATIONS } from '../utils/translations';
 import { PWAInstallButton } from './common/PWAInstallButton';
 import {
@@ -51,6 +57,9 @@ interface HeaderProps {
   hideLocationBar?: boolean;
   showSettings?: boolean;
   onOpenSettings?: () => void;
+  activeWorkerTab?: WorkerTab;
+  onSelectWorkerTab?: (tab: WorkerTab) => void;
+  alertsCount?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -76,8 +85,28 @@ export const Header: React.FC<HeaderProps> = ({
   hideLocationBar = false,
   showSettings = false,
   onOpenSettings,
+  activeWorkerTab = 'home',
+  onSelectWorkerTab,
+  alertsCount = 0,
 }) => {
   const t = TRANSLATIONS[lang];
+  const desktopTabs: Array<{
+    id: WorkerTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }> = [
+    { id: 'home', label: t.tabHome, icon: <Home className="w-4 h-4" strokeWidth={2} /> },
+    { id: 'map', label: t.tabMap, icon: <Map className="w-4 h-4" strokeWidth={2} /> },
+    { id: 'coolroute', label: t.tabCoolRoute, icon: <Route className="w-4 h-4" strokeWidth={2} /> },
+    { id: 'nearby', label: t.tabNearby, icon: <Compass className="w-4 h-4" strokeWidth={2} /> },
+    {
+      id: 'alerts',
+      label: t.tabAlerts,
+      icon: <Bell className="w-4 h-4" strokeWidth={2} />,
+      badge: alertsCount,
+    },
+  ];
   const [weatherStatus, setWeatherStatus] = useState<WeatherServiceStatus>(getWeatherStatus);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const prefsRef = useRef<HTMLDivElement>(null);
@@ -343,61 +372,107 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Worker Context Bar: Single-Row Area Selector + Use My Location */}
-        {!isAuthority && !hideLocationBar && zones.length > 0 && onSelectZone && onAutoDetectLocation && (
-          <div className="flex flex-row items-center gap-2.5 pt-2 border-t border-white/10">
-            <div className="flex-1 min-w-0 flex items-center gap-2 min-h-[46px] px-3 rounded-[10px] bg-white/10 border border-white/15">
-              <MapPin
-                className={`w-4 h-4 shrink-0 ${usingUserLocation ? 'text-sky-200' : 'text-[#F7A57B]'}`}
-                strokeWidth={1.85}
-                aria-hidden="true"
-              />
-              <label htmlFor="header-zone-select" className="sr-only">
-                {t.selectZone}
-              </label>
-              <select
-                id="header-zone-select"
-                value={usingUserLocation ? '__gps__' : selectedZoneId}
-                onChange={(e) => {
-                  if (e.target.value === '__gps__') return;
-                  onSelectZone(e.target.value);
-                }}
-                className="w-full min-h-[44px] bg-transparent text-sm sm:text-base font-bold text-white focus:outline-none cursor-pointer truncate"
+        {/* Worker Context Bar: Single-Row Area Selector + Use My Location (+ Desktop Nav Tabs on lg+) */}
+        {!isAuthority && (
+          <div className="space-y-2">
+            {onSelectWorkerTab && (
+              <nav
+                aria-label={lang === 'ta' ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
+                className="hidden lg:flex items-center gap-1.5 pt-2 border-t border-white/10"
               >
-                {usingUserLocation && (
-                  <option value="__gps__" className="bg-[#0B3B3C] text-white">
-                    {lang === 'ta' ? 'உங்கள் இருப்பிடம் (GPS)' : 'Your location (GPS)'}
-                  </option>
-                )}
-                {zones.map((z) => (
-                  <option key={z.id} value={z.id} className="bg-[#0B3B3C] text-white">
-                    {lang === 'ta' ? z.name_ta : z.name} · Ward {z.ward_no}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {desktopTabs.map((tab) => {
+                  const isActive = !showSettings && activeWorkerTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => onSelectWorkerTab(tab.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`relative min-h-[44px] px-4 rounded-[10px] text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                        isActive
+                          ? 'text-[#0B3B3C]'
+                          : 'text-teal-100/90 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="hg-desktop-nav-pill"
+                          transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                          className="absolute inset-0 rounded-[10px] bg-white shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-2">
+                        {tab.icon}
+                        <span>{tab.label}</span>
+                        {tab.badge && tab.badge > 0 ? (
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B91C1C] px-1.5 text-[11px] font-extrabold text-white">
+                            {tab.badge}
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
 
-            <button
-              type="button"
-              onClick={onAutoDetectLocation}
-              disabled={isLocating}
-              aria-label={lang === 'ta' ? 'என் இருப்பிடத்தைப் பயன்படுத்து' : 'Use my location'}
-              title={lang === 'ta' ? 'என் இருப்பிடத்தைப் பயன்படுத்து' : 'Use my location'}
-              className="min-h-[46px] min-w-[48px] px-3 sm:px-4 rounded-[10px] bg-[#F4F7F6] text-[#0B3B3C] hover:bg-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
-            >
-              <LocateFixed
-                className={`w-4 h-4 shrink-0 text-[#D95D39] ${isLocating ? 'animate-spin' : ''}`}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-              <span className="hidden min-[420px]:inline">
-                {isLocating
-                  ? t.detectingLocation
-                  : lang === 'ta'
-                    ? 'என் இருப்பிடம்'
-                    : 'Use my location'}
-              </span>
-            </button>
+            {!hideLocationBar && zones.length > 0 && onSelectZone && onAutoDetectLocation && (
+              <div className="flex flex-row items-center gap-2.5 pt-2 border-t border-white/10">
+                <div className="flex-1 min-w-0 flex items-center gap-2 min-h-[46px] px-3 rounded-[10px] bg-white/10 border border-white/15">
+                  <MapPin
+                    className={`w-4 h-4 shrink-0 ${usingUserLocation ? 'text-sky-200' : 'text-[#F7A57B]'}`}
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="header-zone-select" className="sr-only">
+                    {t.selectZone}
+                  </label>
+                  <select
+                    id="header-zone-select"
+                    value={usingUserLocation ? '__gps__' : selectedZoneId}
+                    onChange={(e) => {
+                      if (e.target.value === '__gps__') return;
+                      onSelectZone(e.target.value);
+                    }}
+                    className="w-full min-h-[44px] bg-transparent text-sm sm:text-base font-bold text-white focus:outline-none cursor-pointer truncate"
+                  >
+                    {usingUserLocation && (
+                      <option value="__gps__" className="bg-[#0B3B3C] text-white">
+                        {lang === 'ta' ? 'உங்கள் இருப்பிடம் (GPS)' : 'Your location (GPS)'}
+                      </option>
+                    )}
+                    {zones.map((z) => (
+                      <option key={z.id} value={z.id} className="bg-[#0B3B3C] text-white">
+                        {lang === 'ta' ? z.name_ta : z.name} · Ward {z.ward_no}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onAutoDetectLocation}
+                  disabled={isLocating}
+                  aria-label={lang === 'ta' ? 'என் இருப்பிடத்தைப் பயன்படுத்து' : 'Use my location'}
+                  title={lang === 'ta' ? 'என் இருப்பிடத்தைப் பயன்படுத்து' : 'Use my location'}
+                  className="min-h-[46px] min-w-[48px] px-3 sm:px-4 rounded-[10px] bg-[#F4F7F6] text-[#0B3B3C] hover:bg-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  <LocateFixed
+                    className={`w-4 h-4 shrink-0 text-[#D95D39] ${isLocating ? 'animate-spin' : ''}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden min-[420px]:inline">
+                    {isLocating
+                      ? t.detectingLocation
+                      : lang === 'ta'
+                        ? 'என் இருப்பிடம்'
+                        : 'Use my location'}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
