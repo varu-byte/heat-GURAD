@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T01:30:00+05:30",
+  "title": "Design System: Chennai Heat Guard",
+  "extensions": {
+    "colorMeta": {
+      "bay-teal": {
+        "role": "primary",
+        "displayName": "Bay Teal",
+        "canonical": "#0B3B3C",
+        "tonalRamp": ["#041819", "#072728", "#0B3B3C", "#135052", "#1F6D70", "#4A9497", "#99C7C9", "#E6F2F2"]
+      },
+      "bay-teal-deep": {
+        "role": "primary",
+        "displayName": "Bay Teal Deep",
+        "canonical": "#072728",
+        "tonalRamp": ["#031011", "#072728", "#0E3C3E", "#185557", "#2A7275", "#589A9D", "#A2CCCE", "#E9F3F4"]
+      },
+      "bay-teal-elevated": {
+        "role": "primary",
+        "displayName": "Bay Teal Elevated",
+        "canonical": "#135052",
+        "tonalRamp": ["#061E1F", "#0C3536", "#135052", "#1D6B6E", "#338A8D", "#64AEB0", "#ADD5D6", "#ECF6F6"]
+      },
+      "terracotta-sun": {
+        "role": "primary",
+        "displayName": "Terracotta Sun",
+        "canonical": "#D95D39",
+        "tonalRamp": ["#3B150A", "#682613", "#98391E", "#C44C2A", "#D95D39", "#EC8668", "#F7BCA9", "#FDECE6"]
+      },
+      "twilight-coral": {
+        "role": "primary",
+        "displayName": "Twilight Coral",
+        "canonical": "#F28F5E",
+        "tonalRamp": ["#3D1D0D", "#6B3419", "#9C4E27", "#CC6B3B", "#F28F5E", "#F7B08B", "#FAD3BD", "#FEF0E8"]
+      },
+      "safe-canopy": {
+        "role": "secondary",
+        "displayName": "Safe Canopy",
+        "canonical": "#15803D",
+        "tonalRamp": ["#062612", "#0B4320", "#10612F", "#15803D", "#25A856", "#60CC88", "#ACE8C2", "#E6F9ED"]
+      },
+      "sun-ochre": {
+        "role": "secondary",
+        "displayName": "Sun Ochre",
+        "canonical": "#B45309",
+        "tonalRamp": ["#331602", "#592704", "#843B06", "#B45309", "#DE761E", "#F59E42", "#FBC98B", "#FEF0DC"]
+      },
+      "burnt-vermilion": {
+        "role": "secondary",
+        "displayName": "Burnt Vermilion",
+        "canonical": "#C2410C",
+        "tonalRamp": ["#381203", "#642106", "#933109", "#C2410C", "#E8632B", "#F59367", "#FBC5AA", "#FEECE3"]
+      },
+      "alarm-crimson": {
+        "role": "secondary",
+        "displayName": "Alarm Crimson",
+        "canonical": "#B91C1C",
+        "tonalRamp": ["#360707", "#610E0E", "#8E1515", "#B91C1C", "#DC3B3B", "#EE7676", "#F8B3B3", "#FEE7E7"]
+      },
+      "kudineer-blue": {
+        "role": "tertiary",
+        "displayName": "Kudineer Blue",
+        "canonical": "#0369A1",
+        "tonalRamp": ["#021F30", "#033857", "#03517D", "#0369A1", "#1B8CC9", "#5CB2E0", "#AAD7F0", "#E5F3FB"]
+      },
+      "sea-salt": {
+        "role": "neutral",
+        "displayName": "Sea-Salt",
+        "canonical": "#F4F7F6",
+        "tonalRamp": ["#1C2422", "#374542", "#556965", "#768D88", "#9DB0AC", "#C4D1CE", "#E2EAE8", "#F4F7F6"]
+      },
+      "limestone-paper": {
+        "role": "neutral",
+        "displayName": "Limestone Paper",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#1E2322", "#3C4442", "#5D6664", "#818B89", "#A8B0AE", "#CED4D2", "#E9ECEB", "#FFFFFF"]
+      },
+      "mist-teal": {
+        "role": "neutral",
+        "displayName": "Mist Teal",
+        "canonical": "#E6EFED",
+        "tonalRamp": ["#162422", "#2D4541", "#476963", "#678D86", "#8EB0AA", "#B8CFCB", "#D7E5E2", "#E6EFED"]
+      },
+      "coastal-hairline": {
+        "role": "neutral",
+        "displayName": "Coastal Hairline",
+        "canonical": "#CFDCD9",
+        "tonalRamp": ["#172421", "#2F4540", "#4A6861", "#6B8B84", "#92AEA7", "#B5C9C4", "#CFDCD9", "#EDF3F1"]
+      },
+      "coastal-border-strong": {
+        "role": "neutral",
+        "displayName": "Coastal Border Strong",
+        "canonical": "#A7BFBA",
+        "tonalRamp": ["#152421", "#2B443F", "#446760", "#638982", "#85A7A0", "#A7BFBA", "#CDDCD9", "#ECF2F1"]
+      },
+      "deep-teal-ink": {
+        "role": "neutral",
+        "displayName": "Deep Teal Ink",
+        "canonical": "#0B2627",
+        "tonalRamp": ["#051213", "#0B2627", "#163F40", "#275B5C", "#427A7B", "#72A0A1", "#B1CECF", "#E9F2F2"]
+      },
+      "slate-teal-secondary": {
+        "role": "neutral",
+        "displayName": "Slate Teal Secondary",
+        "canonical": "#2F4F50",
+        "tonalRamp": ["#0E1A1A", "#1C3233", "#2F4F50", "#446B6C", "#648B8C", "#91B0B1", "#C4D6D6", "#ECF2F2"]
+      },
+      "slate-teal-muted": {
+        "role": "neutral",
+        "displayName": "Slate Teal Muted",
+        "canonical": "#4D6A6B",
+        "tonalRamp": ["#131C1C", "#253637", "#3A5253", "#4D6A6B", "#6D8B8C", "#99B0B1", "#C8D6D7", "#EEF3F3"]
+      },
+      "twilight-sea": {
+        "role": "neutral",
+        "displayName": "Twilight Sea",
+        "canonical": "#071819",
+        "tonalRamp": ["#030B0C", "#071819", "#102E30", "#1D474A", "#356669", "#659194", "#A9C5C7", "#E8F0F1"]
+      },
+      "twilight-card": {
+        "role": "neutral",
+        "displayName": "Twilight Card",
+        "canonical": "#0D2527",
+        "tonalRamp": ["#061112", "#0D2527", "#183D40", "#28585C", "#43787C", "#74A0A3", "#B2CDD0", "#EAF2F3"]
+      },
+      "twilight-muted": {
+        "role": "neutral",
+        "displayName": "Twilight Muted",
+        "canonical": "#143436",
+        "tonalRamp": ["#081617", "#143436", "#224F52", "#356C70", "#538B8F", "#82B0B3", "#BAD6D8", "#EDF4F5"]
+      },
+      "twilight-ink": {
+        "role": "neutral",
+        "displayName": "Twilight Ink",
+        "canonical": "#EFF6F5",
+        "tonalRamp": ["#1A2423", "#344543", "#526866", "#748C8A", "#9BB0AE", "#C2D2D0", "#DFE9E8", "#EFF6F5"]
+      },
+      "twilight-ink-secondary": {
+        "role": "neutral",
+        "displayName": "Twilight Ink Secondary",
+        "canonical": "#BDD5D2",
+        "tonalRamp": ["#172322", "#2E4442", "#496764", "#698B88", "#91AEA9", "#BDD5D2", "#DAE8E6", "#F0F6F5"]
+      },
+      "twilight-ink-muted": {
+        "role": "neutral",
+        "displayName": "Twilight Ink Muted",
+        "canonical": "#8DB0AC",
+        "tonalRamp": ["#162322", "#2C4341", "#466663", "#678986", "#8DB0AC", "#B4CCC9", "#D6E4E2", "#EFF5F4"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display (Hero Numeral)",
+        "purpose": "Reserved exclusively for the primary Feels-Like Heat Index reading inside the Worker Home Hero Sheet."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page-level titles with balanced line wrapping."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headings, sheet headers, and zone labels."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Plain-language safety advisories and guidance copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Status pills, inline hero specs, buttons, and forecast timestamps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-grounding-light",
+        "value": "0 1px 2px rgba(11, 59, 60, 0.05), 0 6px 18px -8px rgba(11, 59, 60, 0.09)",
+        "purpose": "Light separation for Limestone content sheets over Sea-Salt ground."
+      },
+      {
+        "name": "card-top-sheen-dark",
+        "value": "0 1px 0 0 rgba(255, 255, 255, 0.04)",
+        "purpose": "Subtle edge definition on Twilight Card without muddy dark shadows."
+      },
+      {
+        "name": "float-overlay-light",
+        "value": "0 12px 30px -10px rgba(7, 39, 40, 0.24), 0 2px 8px -2px rgba(7, 39, 40, 0.1)",
+        "purpose": "Floating frosted map overlays, popovers, and docked bottom navigation in light mode."
+      },
+      {
+        "name": "float-overlay-dark",
+        "value": "0 14px 36px -8px rgba(0, 0, 0, 0.55)",
+        "purpose": "Deep separation under dark frosted overlays over map tiles."
+      },
+      {
+        "name": "focus-ring-light",
+        "value": "0 0 0 2px #FFFFFF, 0 0 0 4.5px #0B3B3C",
+        "purpose": "High-contrast keyboard focus indicator in daylight mode."
+      },
+      {
+        "name": "focus-ring-dark",
+        "value": "0 0 0 2px #071819, 0 0 0 4.5px #F28F5E",
+        "purpose": "High-contrast keyboard focus indicator in Deep-Sea Twilight mode."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Confident deceleration for Sun-Arc reading settles, popovers, and sheets."
+      },
+      {
+        "name": "duration-fast",
+        "value": "140ms",
+        "purpose": "Immediate active press and tab-selection feedback."
+      },
+      {
+        "name": "duration-standard",
+        "value": "220ms",
+        "purpose": "Routine surface, border, and reading transitions."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "opacity-only 120ms + 1.6s–2.4s calm breathe",
+        "purpose": "Removes spatial travel while preserving legible state and loading feedback."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "48px Bay Teal daylight action button (inverting to Twilight Coral in dark mode).",
+      "html": "<div class=\"ds-btn-row\"><button type=\"button\" class=\"ds-btn-primary\"><span>Relief Spots (4)</span></button><button type=\"button\" class=\"ds-btn-primary ds-btn-dark\"><span>Relief Spots (4)</span></button></div>",
+      "css": ".ds-btn-row { display: flex; flex-wrap: wrap; gap: 12px; font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Tamil', system-ui, sans-serif; } .ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 20px; border-radius: 10px; border: 0; background: #0B3B3C; color: #FFFFFF; font-size: 14px; font-weight: 800; cursor: pointer; transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms ease; } .ds-btn-primary:hover { background: #135052; } .ds-btn-primary:active { transform: scale(0.99); } .ds-btn-primary:focus-visible { outline: 2.5px solid #0B3B3C; outline-offset: 2px; } .ds-btn-dark { background: #F28F5E; color: #071819; } .ds-btn-dark:hover { background: #F7A57B; }"
+    },
+    {
+      "name": "Locate Action Button",
+      "kind": "button",
+      "refersTo": "button-locate",
+      "description": "Sea-Salt GPS trigger with Terracotta Sun crosshair anchored in the Bay Teal header.",
+      "html": "<div class=\"ds-teal-bar\"><button type=\"button\" class=\"ds-btn-locate\"><svg class=\"ds-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#D95D39\" stroke-width=\"2\"><line x1=\"2\" x2=\"5\" y1=\"12\" y2=\"12\"/><line x1=\"19\" x2=\"22\" y1=\"12\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"5\"/><line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/><circle cx=\"12\" cy=\"12\" r=\"7\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg><span>Use my location</span></button></div>",
+      "css": ".ds-teal-bar { display: inline-flex; padding: 12px; border-radius: 12px; background: #0B3B3C; font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Tamil', system-ui, sans-serif; } .ds-btn-locate { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 10px 16px; border-radius: 10px; border: 0; background: #F4F7F6; color: #0B3B3C; font-size: 14px; font-weight: 800; cursor: pointer; transition: background-color 180ms ease; } .ds-btn-locate:hover { background: #FFFFFF; } .ds-btn-locate:focus-visible { outline: 2.5px solid #F28F5E; outline-offset: 2px; } .ds-ico { width: 16px; height: 16px; }"
+    },
+    {
+      "name": "Thermal Risk Badges",
+      "kind": "chip",
+      "refersTo": "risk-badge-extreme",
+      "description": "Solid-color four-step heat risk pills pairing semantic color with labels and icons.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-b ds-b-low\">Low heat</span><span class=\"ds-b ds-b-mod\">Moderate heat</span><span class=\"ds-b ds-b-high\">High heat</span><span class=\"ds-b ds-b-ext\">Extreme heat</span></div>",
+      "css": ".ds-badges { display: flex; flex-wrap: wrap; gap: 8px; font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Tamil', system-ui, sans-serif; } .ds-b { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 9999px; font-size: 13px; font-weight: 800; color: #FFFFFF; } .ds-b-low { background: #15803D; } .ds-b-mod { background: #B45309; } .ds-b-high { background: #C2410C; } .ds-b-ext { background: #B91C1C; }"
+    },
+    {
+      "name": "Limestone Content Sheet",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Daylight-first 14px Limestone sheet over Sea-Salt ground with coastal hairline border.",
+      "html": "<article class=\"ds-sheet\"><span class=\"ds-eyebrow\">NEAREST WATER</span><h3 class=\"ds-title\">Amma Kudineer Booth · Koyambedu</h3><p class=\"ds-meta\">0.4 km away</p></article>",
+      "css": ".ds-sheet { max-width: 320px; padding: 16px 20px; border-radius: 14px; background: #FFFFFF; color: #0B2627; border: 1px solid #CFDCD9; box-shadow: 0 1px 2px rgba(11, 59, 60, 0.05), 0 6px 18px -8px rgba(11, 59, 60, 0.09); font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Tamil', system-ui, sans-serif; } .ds-eyebrow { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; color: #0369A1; margin-bottom: 6px; } .ds-title { margin: 0 0 4px 0; font-size: 16px; font-weight: 800; } .ds-meta { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #4D6A6B; }"
+    },
+    {
+      "name": "Field Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "48px Mist Teal input with coastal border and Bay Teal focus halo.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-lbl\" for=\"ds-i\">Full name</label><input id=\"ds-i\" class=\"ds-inp\" type=\"text\" value=\"Karthik Sundaram\" /></div>",
+      "css": ".ds-field { max-width: 320px; font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Tamil', system-ui, sans-serif; } .ds-lbl { display: block; font-size: 14px; font-weight: 700; color: #0B2627; margin-bottom: 6px; } .ds-inp { width: 100%; min-height: 48px; padding: 12px 14px; border-radius: 10px; border: 1px solid #CFDCD9; background: #E6EFED; color: #0B2627; font-size: 16px; } .ds-inp:focus-visible { outline: 2.5px solid #0B3B3C; outline-offset: 2px; }"
+    },
+    {
+      "name": "Hourly Risk Tile",
+      "kind": "custom",
+      "refersTo": "hourly-card",
+      "description": "86x118px stationary-hitbox workday forecast tile lifting its inner surface on hover.",
+      "html": "<div class=\"ds-hrow\"><button type=\"button\" class=\"ds-hbtn\"><span class=\"ds-hsurf\"><span class=\"ds-htime\">10:00</span><span class=\"ds-hval\">34°</span><span class=\"ds-hbar ds-hbar-mod\"></span></span></button><button type=\"button\" class=\"ds-hbtn\"><span class=\"ds-hsurf ds-hsurf-sel\"><span class=\"ds-htime\">14:00</span><span class=\"ds-hval\">42°</span><span class=\"ds-hbar ds-hbar-ext\"></span></span></button></div>",
+      "css": ".ds-hrow { display: flex; gap: 10px; font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Tamil', system-ui, sans-serif; } .ds-hbtn { width: 86px; min-height: 118px; padding: 0; border: 0; background: transparent; cursor: pointer; } .ds-hsurf { width: 100%; min-height: 118px; padding: 10px; border-radius: 12px; border: 1px solid #CFDCD9; background: #FFFFFF; color: #0B2627; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-hbtn:hover .ds-hsurf { transform: translateY(-2px); } .ds-hsurf-sel { background: #0B3B3C; border-color: #0B3B3C; color: #FFFFFF; } .ds-htime { font-size: 13px; font-weight: 700; } .ds-hval { font-size: 18px; font-weight: 800; } .ds-hbar { width: 100%; height: 7px; border-radius: 9999px; } .ds-hbar-mod { background: #B45309; } .ds-hbar-ext { background: #B91C1C; }"
+    },
+    {
+      "name": "Worker Bottom Navigation",
+      "kind": "nav",
+      "refersTo": "bottom-nav-tab-active",
+      "description": "Frosted daylight 5-tab dock with Bay Teal active pill and Alarm Crimson alert badge.",
+      "html": "<nav class=\"ds-nav\"><button type=\"button\" class=\"ds-ntab ds-ntab-on\">Home</button><button type=\"button\" class=\"ds-ntab\">Heat Map</button><button type=\"button\" class=\"ds-ntab\">CoolRoute</button><button type=\"button\" class=\"ds-ntab\">Relief</button><button type=\"button\" class=\"ds-ntab\">Alerts</button></nav>",
+      "css": ".ds-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; max-width: 440px; padding: 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.92); border: 1px solid #A7BFBA; font-family: 'Atkinson Hyperlegible Next', 'Noto Sans Tamil', system-ui, sans-serif; } .ds-ntab { min-height: 48px; border: 0; border-radius: 10px; background: transparent; color: #2F4F50; font-size: 12px; font-weight: 700; cursor: pointer; } .ds-ntab:hover { background: #E6EFED; } .ds-ntab-on { background: #0B3B3C; color: #FFFFFF; font-weight: 800; } .ds-ntab-on:hover { background: #135052; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Coastal Almanac",
+    "overview": "Chennai Heat Guard is a daylight-first coastal civic utility engineered for outdoor workers checking heat danger under direct Chennai sunlight. Rather than hiding metrics inside dark decorative weather cards, the interface opens on sunlit Sea-Salt paper (#F4F7F6) anchored by a deep Bay Teal (#0B3B3C) navigation shell and a solid, risk-coded thermal banner strip—putting high-contrast numerals, an interactive 06:00–22:00 Sun-Arc & Heat Curve, and plain-language safety steps immediately above the fold.\n\nThe system rejects glossy dark-mode weather widgets, mushy multi-stop card gradients, and ornamental glassmorphism. Every card sits on crisp 14px Limestone paper separated by measured coastal hairlines, while dark mode (Deep-Sea Twilight) stays available as a composed night-shift alternative rather than the default glare-prone ground.",
+    "keyCharacteristics": [
+      "Daylight-first Sea-Salt (#F4F7F6) and Limestone (#FFFFFF) surfaces engineered for direct outdoor sunlight.",
+      "Deep Bay Teal (#0B3B3C) structural chrome paired with warm Terracotta Sun (#D95D39) solar-path indicators.",
+      "Signature interactive 06:00–22:00 Sun-Arc & Heat Curve embedded directly inside the Worker Home Hero Sheet.",
+      "High-legibility Atkinson Hyperlegible Next paired seamlessly with Noto Sans Tamil across Latin and Tamil scripts.",
+      "Unmistakable solid-color 4-step meteorological risk bands paired with explicit English/Tamil labels and line icons."
+    ],
+    "rules": [
+      {
+        "name": "The Daylight-First Rule",
+        "body": "Light mode on Sea-Salt (#F4F7F6) and Limestone (#FFFFFF) is the default initial surface because Chennai's outdoor workforce reads the app in bright daylight glare; Deep-Sea Twilight (#071819) is a composed secondary theme for evening or indoor review.",
+        "section": "colors"
+      },
+      {
+        "name": "The Thermal Signal Rule",
+        "body": "Thermal risk colors (#15803D, #B45309, #C2410C, #B91C1C) belong exclusively to heat risk bands, badges, timeline bars, and relief-point categories—never to decorative navigation chrome. Every risk state must pair color with an explicit English or Tamil label and a dedicated line icon.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Metric Rule",
+        "body": "Every Heat Index value, air temperature, humidity percentage, coordinate, hour timestamp, and relief distance must render with tabular numerals (font-variant-numeric: tabular-nums) so scrubbing the Sun-Arc or refreshing live weather never shifts layout.",
+        "section": "typography"
+      },
+      {
+        "name": "The Glass Boundary Rule",
+        "body": "Frosted glass (backdrop-filter: blur(14px) over 90–92% opaque tint) is reserved strictly for elements floating over live maps (BottomSheet, LayerControl, TimeSlider, zoom controls) and the docked BottomNav. Content sheets and forms stay solid and opaque for outdoor glare legibility.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do default to Daylight-first Sea-Salt (#F4F7F6) and Limestone (#FFFFFF) surfaces so workers in direct sun never fight dark-mode glare.",
+      "Do pair every thermal risk color (#15803D, #B45309, #C2410C, #B91C1C) with its explicit English/தமிழ் label and icon.",
+      "Do use Atkinson Hyperlegible Next + Noto Sans Tamil with tabular-nums on every temperature, timestamp, coordinate, and distance.",
+      "Do enforce 48px primary / 44px inline touch targets, env(safe-area-inset-*) spacing, and token-driven html.high-contrast-mode (never CSS filter).",
+      "Do preserve calm opacity-only state cues and non-spinning loading indicators under prefers-reduced-motion: reduce."
+    ],
+    "donts": [
+      "Don't return to dark-navy gradient cards, blur-3xl glow blobs, or decorative glassmorphism on static content sheets.",
+      "Don't use risk hues (#15803D, #B45309, #C2410C, #B91C1C) for decorative navigation buttons or brand ornament.",
+      "Don't duplicate hero metrics (Air Temp, Humidity) into separate redundant cards right below the Hero Sheet.",
+      "Don't hard-code light-mode hexes on dark SVG labels or bypass --hg-* semantic tokens.",
+      "Don't ship untranslated English forecast labels or official GCC endorsement/enforcement claims in worker copy."
+    ]
+  }
+}

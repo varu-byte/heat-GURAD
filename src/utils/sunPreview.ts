@@ -3,9 +3,9 @@ import * as SunCalc from 'suncalc';
 const CHENNAI_LAT = 13.0418;
 const CHENNAI_LNG = 80.2341;
 
-const sunCalcApi: {
+const sunCalcApi = SunCalc as unknown as {
   getPosition: (date: Date, lat: number, lng: number) => { altitude: number; azimuth: number };
-} = ((SunCalc as any).default ?? SunCalc) as any;
+};
 
 export function toLocalDateTimeInputValue(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');

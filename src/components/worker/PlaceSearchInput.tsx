@@ -118,7 +118,7 @@ export const PlaceSearchInput: React.FC<Props> = ({
           className={`text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             isPickingOnMap
               ? 'text-red-600 dark:text-red-400 underline'
-              : 'text-[#1B2340] dark:text-amber-300 hover:underline'
+              : 'text-[var(--hg-link)] hover:underline'
           }`}
         >
           {isPickingOnMap ? 'Tap map to set...' : 'Pick on map'}

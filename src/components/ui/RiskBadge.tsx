@@ -53,12 +53,12 @@ export const RiskBadge: React.FC<RiskBadgeProps> = ({
 
   const surfaceClass = onDarkHero
     ? risk === 'low'
-      ? 'bg-emerald-500/25 text-emerald-100 border-emerald-300/45'
+      ? 'bg-white/18 text-white border-white/30'
       : risk === 'moderate'
-        ? 'bg-amber-400 text-[#1B2340] border-amber-300'
+        ? 'bg-amber-300 text-[#0B2627] border-amber-200'
         : risk === 'high'
-          ? 'bg-orange-500 text-white border-orange-300/60'
-          : 'bg-red-600 text-white border-red-300/60'
+          ? 'bg-white/20 text-white border-white/35'
+          : 'bg-white text-[#B91C1C] border-white'
     : `${token.badgeBg} ${token.badgeText} ${token.badgeBorder}`;
 
   return (

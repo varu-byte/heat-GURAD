@@ -26,6 +26,8 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   CheckCircle2,
+  ChevronDown,
+  Clock,
   Droplets,
   ExternalLink,
   LocateFixed,
@@ -216,6 +218,8 @@ export const WorkerCoolRoute: React.FC<Props> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedStopList, setExpandedStopList] = useState<CoolRouteProfileId | null>(null);
+  const [showDepartureOptions, setShowDepartureOptions] = useState<boolean>(false);
+  const [showReliabilityDetails, setShowReliabilityDetails] = useState<boolean>(false);
 
   useEffect(() => {
     if (userCoords && (originPoint.id === 'gps:current' || pendingGpsOriginRef.current)) {
@@ -423,13 +427,13 @@ export const WorkerCoolRoute: React.FC<Props> = ({
 
     const startIcon = L.divIcon({
       className: 'coolroute-start-pin',
-      html: `<div style="background:#1B2340;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:9999px;border:2px solid #16A34A;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,0.35);">START</div>`,
+      html: `<div style="background:#0B3B3C;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:9999px;border:2px solid #15803D;white-space:nowrap;box-shadow:0 3px 8px rgba(7,39,40,0.35);">START</div>`,
       iconSize: [52, 24],
       iconAnchor: [26, 12],
     });
     const endIcon = L.divIcon({
       className: 'coolroute-end-pin',
-      html: `<div style="background:#1B2340;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:9999px;border:2px solid #DC2626;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,0.35);">GOAL</div>`,
+      html: `<div style="background:#0B3B3C;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:9999px;border:2px solid #B91C1C;white-space:nowrap;box-shadow:0 3px 8px rgba(7,39,40,0.35);">GOAL</div>`,
       iconSize: [48, 24],
       iconAnchor: [24, 12],
     });
@@ -477,25 +481,26 @@ export const WorkerCoolRoute: React.FC<Props> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-6">
-      {/* Header Banner */}
-      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 flex items-center justify-center shrink-0">
-            <Route className="w-6 h-6" strokeWidth={1.75} />
-          </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-extrabold text-[var(--hg-text)]">
+    <div
+      className="max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8 space-y-7 sm:space-y-8"
+      style={{ paddingBottom: 'calc(7.5rem + env(safe-area-inset-bottom))' }}
+    >
+      {/* Calm Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--hg-text)] flex items-center gap-2.5">
+            <Route className="w-6 h-6 text-[#15803D] dark:text-emerald-400 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+            <span>
               {lang === 'ta'
-                ? 'CoolRoute — நிழல் & குளிர் வழித் திட்டமிடல்'
-                : 'CoolRoute — Shade & Relief Walking Navigation'}
-            </h1>
-            <p className="text-sm text-[var(--hg-text-muted)] mt-0.5">
-              {lang === 'ta'
-                ? 'வேகமான, அதிக நிழல் & சமநிலையான நடைப்பாதைகளை ஒப்பிடுங்கள்'
-                : 'Compare Fastest, Most Shaded, and Balanced walking paths across Chennai'}
-            </p>
-          </div>
+                ? 'CoolRoute — நிழல் & குளிர் வழி'
+                : 'CoolRoute — Shaded Walking Paths'}
+            </span>
+          </h1>
+          <p className="text-sm text-[var(--hg-text-muted)] mt-1">
+            {lang === 'ta'
+              ? 'வேகமான, அதிக நிழல் & சமநிலையான நடைப்பாதைகளை ஒப்பிடுங்கள்'
+              : 'Compare shaded walking routes and water stops across Chennai'}
+          </p>
         </div>
 
         <button
@@ -514,15 +519,15 @@ export const WorkerCoolRoute: React.FC<Props> = ({
             }
           }}
           disabled={isLocating}
-          className="min-h-[48px] px-4 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition"
+          className="min-h-[46px] px-4 rounded-[10px] bg-[var(--hg-surface)] hover:bg-[var(--hg-surface-muted)] text-[var(--hg-text)] border border-[var(--hg-border-strong)] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition"
         >
-          <LocateFixed className={`w-4 h-4 ${isLocating ? 'animate-spin' : ''}`} strokeWidth={2} />
+          <LocateFixed className={`w-4 h-4 text-[#D95D39] ${isLocating ? 'animate-spin' : ''}`} strokeWidth={2} />
           <span>{isLocating ? 'Locating...' : 'Use GPS Origin'}</span>
         </button>
-      </Card>
+      </div>
 
-      {/* Two-column Desktop Layout: Controls + Map */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Balanced Two-column Desktop Layout: Controls + Map */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
         <Card className="lg:col-span-5 space-y-4">
           <PlaceSearchInput
             id="coolroute-origin"
@@ -540,7 +545,7 @@ export const WorkerCoolRoute: React.FC<Props> = ({
               type="button"
               onClick={handleSwapEndpoints}
               aria-label="Swap start and destination"
-              className="min-h-[48px] px-4 rounded-xl border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] inline-flex items-center justify-center gap-2 text-sm font-bold cursor-pointer transition"
+              className="min-h-[44px] px-3.5 rounded-[10px] border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-bold cursor-pointer transition"
             >
               <ArrowLeftRight className="w-4 h-4" strokeWidth={1.75} />
               <span>Swap Start &amp; Destination</span>
@@ -560,72 +565,85 @@ export const WorkerCoolRoute: React.FC<Props> = ({
             }
           />
 
-          <div className="space-y-2 pt-2 border-t border-[var(--hg-border)]">
-            <label
-              htmlFor="coolroute-departure"
-              className="text-xs font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)] block"
+          {/* Single Primary CTA */}
+          <button
+            type="button"
+            onClick={() => runCoolRouteCalculation()}
+            disabled={loading}
+            className="w-full min-h-[50px] px-5 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition shadow-xs"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={2} />
+            <span>{loading ? 'Comparing routes...' : 'Find Shaded Route'}</span>
+          </button>
+
+          {/* Progressive Disclosure: Departure Time & Sun Angle */}
+          <div className="pt-2 border-t border-[var(--hg-border)] space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowDepartureOptions((v) => !v)}
+              aria-expanded={showDepartureOptions}
+              className="w-full min-h-[44px] px-2 -mx-2 rounded-[8px] hover:bg-[var(--hg-surface-muted)] flex items-center justify-between gap-2 text-xs font-bold text-[var(--hg-text-secondary)] cursor-pointer transition"
             >
-              Departure Time (Sun Angle)
-            </label>
-            <input
-              id="coolroute-departure"
-              type="datetime-local"
-              value={departureInput}
-              onChange={(e) => {
-                setIsAutoDaytimePreview(false);
-                setDepartureInput(e.target.value);
-              }}
-              className="w-full min-h-[48px] rounded-xl border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] px-3.5 text-sm font-mono font-bold text-[var(--hg-text)]"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              {([0, 60, 180, 'noon'] as const).map((preset) => (
-                <button
-                  key={String(preset)}
-                  type="button"
-                  onClick={() => setPresetDeparture(preset)}
-                  className="min-h-[40px] px-3 rounded-xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-xs font-bold text-[var(--hg-text)] cursor-pointer hover:bg-[var(--hg-border)] transition"
-                >
-                  {preset === 0 ? 'Now' : preset === 'noon' ? '12:30 Sun' : `+${preset / 60}h`}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => runCoolRouteCalculation()}
-                disabled={loading}
-                className="ml-auto min-h-[40px] px-3.5 rounded-xl bg-[#1B2340] dark:bg-amber-400 dark:text-[#1B2340] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-                <span>Recalculate</span>
-              </button>
-            </div>
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <Clock className="w-4 h-4 text-[var(--hg-link)] shrink-0" strokeWidth={1.85} />
+                <span className="truncate">
+                  {isAutoDaytimePreview
+                    ? `Sun angle: ${formatChennaiTimeLabel(initialSun.previewDate)} IST preview`
+                    : `Departure: ${departureInput.replace('T', ' ')}`}
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                  showDepartureOptions ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {showDepartureOptions && (
+              <div className="space-y-3 pt-1">
+                <input
+                  id="coolroute-departure"
+                  type="datetime-local"
+                  value={departureInput}
+                  onChange={(e) => {
+                    setIsAutoDaytimePreview(false);
+                    setDepartureInput(e.target.value);
+                  }}
+                  aria-label="Departure time for sun angle"
+                  className="w-full min-h-[46px] rounded-[10px] border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] px-3.5 text-sm font-mono font-bold text-[var(--hg-text)]"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  {([0, 60, 180, 'noon'] as const).map((preset) => (
+                    <button
+                      key={String(preset)}
+                      type="button"
+                      onClick={() => setPresetDeparture(preset)}
+                      className="min-h-[44px] px-3 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-xs font-bold text-[var(--hg-text)] cursor-pointer hover:bg-[var(--hg-border)] transition"
+                    >
+                      {preset === 0 ? 'Now' : preset === 'noon' ? '12:30 Sun' : `+${preset / 60}h`}
+                    </button>
+                  ))}
+                </div>
+
+                {isAutoDaytimePreview && (
+                  <div className="p-3 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-xs text-[var(--hg-text-secondary)] flex items-start gap-2">
+                    <Moon className="w-4 h-4 text-[var(--hg-link)] shrink-0 mt-0.5" />
+                    <span>
+                      Nighttime detected — previewing next midday sun ({formatChennaiTimeLabel(initialSun.previewDate)} IST) for shade comparison.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {isAutoDaytimePreview && (
-            <div className="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-950 dark:text-indigo-200 space-y-2">
-              <div className="flex items-start gap-2">
-                <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Nighttime detected:</strong> Previewing next midday sun (
-                  {formatChennaiTimeLabel(initialSun.previewDate)} IST) for shade comparison.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPresetDeparture(0)}
-                className="min-h-[38px] px-3 rounded-lg bg-white dark:bg-[#1B2340] border border-indigo-300 dark:border-indigo-700 text-xs font-bold cursor-pointer"
-              >
-                Use Current Time
-              </button>
-            </div>
-          )}
-
           {error && (
-            <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 text-sm text-red-900 dark:text-red-200 flex items-center justify-between gap-2">
+            <div className="p-3.5 rounded-[12px] bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 text-sm text-red-900 dark:text-red-200 flex items-center justify-between gap-2">
               <span>{error}</span>
               <button
                 type="button"
                 onClick={() => runCoolRouteCalculation()}
-                className="min-h-[40px] px-3 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer"
+                className="min-h-[44px] px-3 rounded-[8px] bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
               >
                 Retry
               </button>
@@ -637,13 +655,13 @@ export const WorkerCoolRoute: React.FC<Props> = ({
         <Card padding="sm" className="lg:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center rounded-xl bg-[var(--hg-surface-muted)] p-1 border border-[var(--hg-border)]">
+              <div className="inline-flex items-center rounded-[10px] bg-[var(--hg-surface-muted)] p-1 border border-[var(--hg-border)]">
                 <button
                   type="button"
                   onClick={() => setMapStyle('street')}
-                  className={`min-h-[40px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[40px] px-3 rounded-[8px] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                     mapStyle === 'street'
-                      ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+                      ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
                       : 'text-[var(--hg-text-secondary)]'
                   }`}
                 >
@@ -653,9 +671,9 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => setMapStyle('satellite')}
-                  className={`min-h-[40px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[40px] px-3 rounded-[8px] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                     mapStyle === 'satellite'
-                      ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+                      ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
                       : 'text-[var(--hg-text-secondary)]'
                   }`}
                 >
@@ -667,9 +685,9 @@ export const WorkerCoolRoute: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setShowShadeOverlay((v) => !v)}
-                className={`min-h-[44px] px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer ${
+                className={`min-h-[44px] px-3 rounded-[10px] text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer ${
                   showShadeOverlay
-                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] border-transparent'
                     : 'bg-[var(--hg-surface-muted)] text-[var(--hg-text)] border-[var(--hg-border)]'
                 }`}
               >
@@ -680,9 +698,9 @@ export const WorkerCoolRoute: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setShowReliefMarkers((v) => !v)}
-                className={`min-h-[44px] px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer ${
+                className={`min-h-[44px] px-3 rounded-[10px] text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer ${
                   showReliefMarkers
-                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    ? 'bg-[#15803D] text-white border-[#15803D]'
                     : 'bg-[var(--hg-surface-muted)] text-[var(--hg-text)] border-[var(--hg-border)]'
                 }`}
               >
@@ -698,16 +716,16 @@ export const WorkerCoolRoute: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="relative w-full h-[360px] sm:h-[440px] rounded-2xl overflow-hidden border border-[var(--hg-border)]">
+          <div className="relative w-full h-[360px] sm:h-[440px] rounded-[12px] overflow-hidden border border-[var(--hg-border)]">
             <div ref={mapContainerRef} className="w-full h-full z-0" />
             {pickMode !== 'none' && (
-              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-[#1B2340] text-white text-xs font-bold shadow-lg border border-amber-400">
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-full bg-[#0B3B3C] text-white text-xs font-bold shadow-lg border border-[#F28F5E]">
                 Tap map to set {pickMode === 'origin' ? 'Start Point' : 'Destination'}
               </div>
             )}
             {loading && (
-              <div className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1B2340] text-white text-xs font-bold shadow-lg">
-                <RefreshCw className="w-4 h-4 animate-spin text-amber-300" />
+              <div className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] bg-[#0B3B3C] text-white text-xs font-bold shadow-lg">
+                <RefreshCw className="w-4 h-4 animate-spin text-[#F28F5E]" />
                 <span>Comparing walking routes...</span>
               </div>
             )}
@@ -730,41 +748,15 @@ export const WorkerCoolRoute: React.FC<Props> = ({
         </Card>
       </div>
 
-      {/* Reliability Notice */}
-      {routeResult && (() => {
-        const modeMeta = getEstimationModeMeta(routeResult.reliability.estimationMode);
-        const isFallback = routeResult.reliability.estimationMode === 'solar-and-relief-fallback';
-        return (
-          <div
-            className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm ${
-              isFallback || routeResult.reliabilityWarning
-                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-100'
-                : 'bg-[var(--hg-surface)] border-[var(--hg-border)] text-[var(--hg-text-secondary)]'
-            }`}
-          >
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-              <p>{routeResult.reliabilityWarning || routeResult.reliability.reason}</p>
-            </div>
-            <span
-              className={`px-3 py-1 rounded-full border text-xs font-bold whitespace-nowrap shrink-0 self-start ${modeMeta.badgeClass}`}
-            >
-              {modeMeta.label}
-            </span>
-          </div>
-        );
-      })()}
-
-      {/* 3-Profile Route Comparison Cards */}
+      {/* Decluttered 3-Profile Route Comparison Cards */}
       {routeResult && (() => {
         const fastestRoute =
           routeResult.routes.find((r) => r.profile === 'fastest') || routeResult.routes[0];
         return (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {routeResult.routes.map((route) => {
               const isSelected = route.profile === selectedProfile;
               const accentColor = ROUTE_COLORS[route.profile];
-              const modeMeta = getEstimationModeMeta(route.estimationMode);
               const extraMins = fastestRoute
                 ? route.walkingMinutes - fastestRoute.walkingMinutes
                 : 0;
@@ -777,46 +769,44 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                   key={route.profile}
                   className={`flex flex-col justify-between gap-4 ${
                     isSelected
-                      ? 'ring-2 ring-[#1B2340] dark:ring-amber-400 border-[#1B2340] dark:border-amber-400'
+                      ? 'ring-2 ring-[var(--hg-action-bg)] border-[var(--hg-action-bg)]'
                       : ''
                   }`}
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
                           <span
-                            className="w-3 h-3 rounded-full shrink-0"
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: accentColor }}
                           />
                           <h3 className="text-base font-extrabold text-[var(--hg-text)]">
                             {lang === 'ta' ? route.titleTa : route.title}
                           </h3>
                         </div>
-                        <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">
-                          {route.subtitle}
-                        </p>
+                        {route.profile !== 'fastest' && (extraMins > 0 || shadeDelta > 0) ? (
+                          <p className="text-xs font-semibold text-[var(--hg-text-muted)] mt-0.5 tabular-nums">
+                            {extraMins > 0 ? `+${extraMins}m` : ''}
+                            {extraMins > 0 && shadeDelta > 0 ? ' · ' : ''}
+                            {shadeDelta > 0 ? `+${shadeDelta}% est. shade` : ''}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">
+                            {route.subtitle}
+                          </p>
+                        )}
                       </div>
                       <RiskBadge risk={route.exposureRisk} lang={lang} compact />
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className={`px-2.5 py-0.5 rounded-full border font-bold ${modeMeta.badgeClass}`}>
-                        {modeMeta.shortLabel}
-                      </span>
-                      {route.profile !== 'fastest' && (extraMins > 0 || shadeDelta > 0) && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--hg-surface-muted)] text-[var(--hg-text-secondary)] font-semibold tabular-nums">
-                          {extraMins > 0 ? `+${extraMins}m` : ''}
-                          {extraMins > 0 && shadeDelta > 0 ? ' · ' : ''}
-                          {shadeDelta > 0 ? `+${shadeDelta}% shade` : ''}
+                    {/* Clean Border-Divided Route Metrics (No Nested Boxes) */}
+                    <div className="grid grid-cols-2 gap-4 py-3 border-y border-[var(--hg-border)] tabular-nums">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--hg-text-muted)] block">
+                          Walk Time
                         </span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5 tabular-nums">
-                      <div className="p-3 rounded-xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)]">
-                        <span className="text-xs text-[var(--hg-text-muted)] block">Walk Time</span>
-                        <span className="text-lg font-extrabold text-[var(--hg-text)]">
+                        <span className="text-xl font-extrabold text-[var(--hg-text)]">
                           {route.walkingMinutes} min
                         </span>
                         <span className="text-xs text-[var(--hg-text-muted)] block">
@@ -824,9 +814,11 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                         </span>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)]">
-                        <span className="text-xs text-[var(--hg-text-muted)] block">Est. Shade</span>
-                        <span className="text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--hg-text-muted)] block">
+                          Est. Shade
+                        </span>
+                        <span className="text-xl font-extrabold text-[#15803D] dark:text-emerald-400">
                           ~{route.estimatedShadePct}%
                         </span>
                         <span className="text-xs text-[var(--hg-text-muted)] block">
@@ -835,15 +827,17 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs px-3 py-2.5 rounded-xl bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] tabular-nums">
-                      <span className="inline-flex items-center gap-1 font-bold text-sky-700 dark:text-sky-300">
-                        <Droplets className="w-4 h-4" strokeWidth={1.75} />
-                        {route.nearbyWaterCount} Water
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300">
-                        <Umbrella className="w-4 h-4" strokeWidth={1.75} />
-                        {route.nearbyShadeCount} Shade
-                      </span>
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <div className="flex items-center gap-3 text-[var(--hg-text-secondary)] font-semibold">
+                        <span className="inline-flex items-center gap-1 text-[#0369A1] dark:text-sky-300">
+                          <Droplets className="w-3.5 h-3.5" strokeWidth={2} />
+                          {route.nearbyWaterCount} Water
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[#15803D] dark:text-emerald-300">
+                          <Umbrella className="w-3.5 h-3.5" strokeWidth={2} />
+                          {route.nearbyShadeCount} Shade
+                        </span>
+                      </div>
                       <button
                         type="button"
                         onClick={() =>
@@ -851,14 +845,14 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                             prev === route.profile ? null : route.profile
                           )
                         }
-                        className="font-extrabold text-[#1B2340] dark:text-amber-300 cursor-pointer hover:underline"
+                        className="min-h-[40px] px-2 -mr-2 font-extrabold text-[var(--hg-link)] cursor-pointer hover:underline"
                       >
-                        {expandedStopList === route.profile ? 'Hide' : 'Stops'}
+                        {expandedStopList === route.profile ? 'Hide stops' : 'View stops'}
                       </button>
                     </div>
 
                     {expandedStopList === route.profile && (
-                      <div className="space-y-1.5 text-xs max-h-32 overflow-y-auto pr-1">
+                      <div className="space-y-1.5 text-xs max-h-32 overflow-y-auto pr-1 pt-2 border-t border-[var(--hg-border)]">
                         {route.nearbyReliefPoints.length > 0 ? (
                           route.nearbyReliefPoints.map((rp) => (
                             <div
@@ -866,7 +860,7 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                               className="flex items-center justify-between gap-2 py-1 border-b border-[var(--hg-border)] last:border-0"
                             >
                               <span className="truncate font-semibold text-[var(--hg-text)]">
-                                <MapPin className="w-3.5 h-3.5 inline mr-1 text-emerald-600" />
+                                <MapPin className="w-3.5 h-3.5 inline mr-1 text-[#15803D]" />
                                 {lang === 'ta' && rp.name_ta ? rp.name_ta : rp.name}
                               </span>
                               <span className="text-[var(--hg-text-muted)] font-mono shrink-0">
@@ -885,10 +879,10 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedProfile(route.profile)}
-                      className={`flex-1 min-h-[48px] px-3 rounded-xl text-sm font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`flex-1 min-h-[48px] px-3 rounded-[10px] text-sm font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-[#1B2340] text-white hover:bg-[#263159] dark:bg-white/10 dark:hover:bg-white/15'
+                          ? 'bg-[#15803D] text-white'
+                          : 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] hover:bg-[var(--hg-action-hover)]'
                       }`}
                     >
                       {isSelected ? (
@@ -903,7 +897,7 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                       href={`https://www.google.com/maps/dir/?api=1&origin=${originPoint.lat},${originPoint.lng}&destination=${destPoint.lat},${destPoint.lng}&travelmode=walking`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[48px] px-3.5 rounded-xl border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] text-[var(--hg-text)] hover:bg-[var(--hg-border)] text-sm font-bold inline-flex items-center gap-1.5"
+                      className="min-h-[48px] px-3.5 rounded-[10px] border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] text-[var(--hg-text)] hover:bg-[var(--hg-border)] text-sm font-bold inline-flex items-center gap-1.5"
                     >
                       <ExternalLink className="w-4 h-4" />
                       <span>Maps</span>
@@ -916,19 +910,44 @@ export const WorkerCoolRoute: React.FC<Props> = ({
         );
       })()}
 
-      {routeResult && activeRoute && (
-        <Card variant="muted" padding="sm" className="flex items-start gap-3 text-sm">
-          <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="font-bold text-[var(--hg-text)]">
-              Active Route: {activeRoute.title} ({activeRoute.walkingMinutes} min ·{' '}
-              {formatDistance(activeRoute.distanceMeters)} · ~{activeRoute.estimatedShadePct}% est.
-              shade)
-            </p>
-            <p className="text-xs text-[var(--hg-text-muted)]">{routeResult.shadeDisclaimer}</p>
+      {/* Progressive Disclosure: Reliability & Shade Estimation Notes */}
+      {routeResult && activeRoute && (() => {
+        const modeMeta = getEstimationModeMeta(routeResult.reliability.estimationMode);
+        return (
+          <div className="hg-card overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowReliabilityDetails((v) => !v)}
+              aria-expanded={showReliabilityDetails}
+              className="w-full min-h-[52px] px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--hg-surface-muted)]/60 transition cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-bold text-[var(--hg-text-secondary)] min-w-0">
+                <ShieldAlert className="w-4 h-4 text-[#B45309] dark:text-amber-400 shrink-0" />
+                <span className="truncate">
+                  How shade is estimated · {modeMeta.shortLabel}
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-[var(--hg-text-muted)] shrink-0 transition-transform duration-200 ${
+                  showReliabilityDetails ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {showReliabilityDetails && (
+              <div className="px-5 pb-4 pt-2 border-t border-[var(--hg-border)] space-y-2 text-xs sm:text-sm text-[var(--hg-text-secondary)]">
+                <p className="font-bold text-[var(--hg-text)]">
+                  Active Route: {activeRoute.title} ({activeRoute.walkingMinutes} min ·{' '}
+                  {formatDistance(activeRoute.distanceMeters)} · ~{activeRoute.estimatedShadePct}% est.
+                  shade)
+                </p>
+                <p>{routeResult.reliabilityWarning || routeResult.reliability.reason}</p>
+                <p className="text-xs text-[var(--hg-text-muted)]">{routeResult.shadeDisclaimer}</p>
+              </div>
+            )}
           </div>
-        </Card>
-      )}
+        );
+      })()}
     </div>
   );
 };

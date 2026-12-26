@@ -1,14 +1,34 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
+import { MotionConfig } from 'motion/react';
 import { Header } from './components/Header';
 import { BottomNav, WorkerTab } from './components/worker/BottomNav';
 import { WorkerHome } from './components/worker/WorkerHome';
-import { WorkerMap } from './components/worker/WorkerMap';
-import { WorkerCoolRoute } from './components/worker/WorkerCoolRoute';
-import { WorkerNearby } from './components/worker/WorkerNearby';
-import { WorkerAlerts } from './components/worker/WorkerAlerts';
-import { WorkerSettings } from './components/worker/WorkerSettings';
-import { SignUpScreen } from './components/onboarding/SignUpScreen';
-import { AuthorityDashboard } from './components/authority/AuthorityDashboard';
+
+// Lazy-load non-default worker tabs, one-time onboarding, and /authority portal
+const WorkerMap = lazy(() =>
+  import('./components/worker/WorkerMap').then((m) => ({ default: m.WorkerMap }))
+);
+const WorkerCoolRoute = lazy(() =>
+  import('./components/worker/WorkerCoolRoute').then((m) => ({ default: m.WorkerCoolRoute }))
+);
+const WorkerNearby = lazy(() =>
+  import('./components/worker/WorkerNearby').then((m) => ({ default: m.WorkerNearby }))
+);
+const WorkerAlerts = lazy(() =>
+  import('./components/worker/WorkerAlerts').then((m) => ({ default: m.WorkerAlerts }))
+);
+const WorkerSettings = lazy(() =>
+  import('./components/worker/WorkerSettings').then((m) => ({ default: m.WorkerSettings }))
+);
+const SignUpScreen = lazy(() =>
+  import('./components/onboarding/SignUpScreen').then((m) => ({ default: m.SignUpScreen }))
+);
+const AuthorityDashboard = lazy(() =>
+  import('./components/authority/AuthorityDashboard').then((m) => ({
+    default: m.AuthorityDashboard,
+  }))
+);
 import {
   ensureAnonymousUser,
   getHeatNotifyPreference,
@@ -53,22 +73,62 @@ function isAuthorityPath(): boolean {
   return window.location.pathname.replace(/\/+$/, '') === '/authority';
 }
 
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or private-browsing errors
+  }
+}
+
+/**
+ * Progressive-enhancement View Transition wrapper: uses native document.startViewTransition
+ * when supported and motion is not reduced, otherwise executes synchronously.
+ */
+function runViewTransition(update: () => void): void {
+  if (typeof document === 'undefined') {
+    update();
+    return;
+  }
+  const reduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const startVT = (document as Document & { startViewTransition?: (cb: () => void) => unknown })
+    .startViewTransition;
+  if (!reduced && typeof startVT === 'function') {
+    startVT.call(document, () => {
+      flushSync(update);
+    });
+  } else {
+    update();
+  }
+}
+
 export default function App() {
   const isOnline = useOnlineStatus();
 
   // App settings & accessibility (Default to English as requested)
   const [lang, setLang] = useState<Language>(() => {
-    return (localStorage.getItem('c_heat_lang') as Language) || 'en';
+    const saved = readStorage('c_heat_lang');
+    return saved === 'ta' ? 'ta' : 'en';
   });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem('c_heat_dark');
-    return saved !== null ? saved === 'true' : true;
+    const saved = readStorage('c_heat_theme_v2');
+    return saved === 'dark';
   });
   const [highContrast, setHighContrast] = useState<boolean>(() => {
-    return localStorage.getItem('c_heat_contrast') === 'true';
+    return readStorage('c_heat_contrast') === 'true';
   });
   const [largeText, setLargeText] = useState<boolean>(() => {
-    return localStorage.getItem('c_heat_largetext') === 'true';
+    return readStorage('c_heat_largetext') === 'true';
   });
 
   // Route state synced with /authority vs /
@@ -123,20 +183,31 @@ export default function App() {
   }, []);
 
   const handleToggleAuthority = (next: boolean) => {
-    setIsAuthority(next);
+    runViewTransition(() => {
+      setIsAuthority(next);
+    });
     const targetPath = next ? '/authority' : '/';
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
   };
 
-  // Save preferences
+  const handleNavigateWorkerTab = (tab: WorkerTab) => {
+    if (tab === activeWorkerTab && !showSettings) return;
+    runViewTransition(() => {
+      setShowSettings(false);
+      setActiveWorkerTab(tab);
+    });
+  };
+
+  // Save preferences & sync root <html> attributes/classes
   useEffect(() => {
-    localStorage.setItem('c_heat_lang', lang);
+    writeStorage('c_heat_lang', lang);
+    document.documentElement.lang = lang;
   }, [lang]);
 
   useEffect(() => {
-    localStorage.setItem('c_heat_dark', darkMode.toString());
+    writeStorage('c_heat_theme_v2', darkMode ? 'dark' : 'light');
     if (darkMode) {
       document.documentElement.classList.add('dark');
       document.body.classList.add('dark');
@@ -149,11 +220,13 @@ export default function App() {
   }, [darkMode]);
 
   useEffect(() => {
-    localStorage.setItem('c_heat_contrast', highContrast.toString());
+    writeStorage('c_heat_contrast', highContrast.toString());
+    document.documentElement.classList.toggle('high-contrast-mode', highContrast);
   }, [highContrast]);
 
   useEffect(() => {
-    localStorage.setItem('c_heat_largetext', largeText.toString());
+    writeStorage('c_heat_largetext', largeText.toString());
+    document.documentElement.classList.toggle('large-text-mode', largeText);
   }, [largeText]);
 
   // First-time sign-up bootstrap: anonymous auth + check users/{auth.uid}
@@ -221,8 +294,11 @@ export default function App() {
     };
   }, [isAuthority]);
 
+  const lastLoadAtRef = useRef<number>(0);
+
   // Load worker data resiliently — always clears loading in finally
   const loadData = useCallback(async () => {
+    lastLoadAtRef.current = Date.now();
     try {
       const [zonesRes, reliefRes, alertsRes, breaksRes] = await Promise.allSettled([
         fetchAllZones(),
@@ -266,13 +342,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (isAuthority) return;
     loadData();
-    const interval = setInterval(loadData, 60000);
-    return () => clearInterval(interval);
-  }, [loadData]);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadData();
+    }, 60000);
+
+    const onVisibilityChange = () => {
+      if (!document.hidden && Date.now() - lastLoadAtRef.current >= 45000) {
+        loadData();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [loadData, isAuthority]);
 
   // "Use my location": called ONLY on explicit user tap. Never persisted anywhere.
   const handleAutoDetectLocation = async () => {
+    if (isLocating) return;
     setIsLocating(true);
     setLocationMessage(null);
     try {
@@ -344,10 +435,11 @@ export default function App() {
     }
   }, [userCoords]);
 
-  // Refresh single-point user location weather every 15 minutes while location is active
+  // Refresh single-point user location weather every 15 minutes while visible and active
   useEffect(() => {
     if (!userCoords) return;
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       handleRefreshLocationWeather();
     }, 15 * 60 * 1000);
     return () => clearInterval(interval);
@@ -526,33 +618,39 @@ export default function App() {
     );
   }
 
+  const routeFallback = (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4 pb-28" aria-busy="true">
+      <div className="hg-skeleton h-12 w-56 rounded-xl" />
+      <div className="hg-skeleton h-64 w-full rounded-[20px]" />
+    </div>
+  );
+
   // First-time Sign-Up Screen (shown only on first open or if users/{uid} doc is missing)
   if (!isAuthority && onboardingState === 'signup') {
     return (
       <ErrorBoundary>
         <div
-          className={`${darkMode ? 'dark' : ''} min-h-screen bg-[var(--hg-bg)] text-[var(--hg-text)] transition-colors duration-200 ${
-            highContrast ? 'high-contrast-mode contrast-125' : ''
-          } ${largeText ? 'large-text-mode' : ''}`}
+          className={`${darkMode ? 'dark' : ''} min-h-screen bg-[var(--hg-bg)] text-[var(--hg-text)] transition-colors duration-200`}
         >
-          <SignUpScreen
-            initialLang={lang}
-            onChangeLang={setLang}
-            onComplete={handleSignUpComplete}
-          />
+          <Suspense fallback={routeFallback}>
+            <SignUpScreen
+              initialLang={lang}
+              onChangeLang={setLang}
+              onComplete={handleSignUpComplete}
+            />
+          </Suspense>
         </div>
       </ErrorBoundary>
     );
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <ErrorBoundary>
       <div
         className={`${darkMode ? 'dark' : ''} ${
           isWorkerMapFullscreen ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
-        } flex flex-col bg-[var(--hg-bg)] text-[var(--hg-text)] transition-colors duration-200 ${
-          highContrast ? 'high-contrast-mode contrast-125' : ''
-        } ${largeText ? 'large-text-mode' : ''}`}
+        } flex flex-col bg-[var(--hg-bg)] text-[var(--hg-text)] transition-colors duration-200`}
       >
         {/* Universal Top Bar */}
         <Header
@@ -577,7 +675,11 @@ export default function App() {
           fallbackUpdatedTimeStr={activeUpdatedTimeStr}
           hideLocationBar={isWorkerMapFullscreen || showSettings}
           showSettings={showSettings}
-          onOpenSettings={() => setShowSettings((prev) => !prev)}
+          onOpenSettings={() =>
+            runViewTransition(() => {
+              setShowSettings((prev) => !prev);
+            })
+          }
         />
 
         {/* Pinned Dismissible Risk Alert Banner under Top Bar (Moderate / High / Extreme) */}
@@ -620,7 +722,9 @@ export default function App() {
         <main className={`flex-1 w-full ${isWorkerMapFullscreen ? 'min-h-0 pb-[68px]' : ''}`}>
           {isAuthority ? (
             /* Read-Only GCC Authority Portal (/authority) */
-            <AuthorityDashboard lang={lang} />
+            <Suspense fallback={routeFallback}>
+              <AuthorityDashboard lang={lang} />
+            </Suspense>
           ) : loading && zones.length === 0 ? (
             /* Weather-Product Loading Skeleton */
             <div
@@ -659,7 +763,7 @@ export default function App() {
                       setLoading(true);
                       loadData();
                     }}
-                    className="min-h-[48px] px-4 rounded-xl bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+                    className="min-h-[48px] px-4 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition"
                   >
                     <RefreshCw className="w-4 h-4" />
                     <span>{lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}</span>
@@ -697,7 +801,7 @@ export default function App() {
                     setError(null);
                     loadData();
                   }}
-                  className="min-h-[48px] px-6 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="min-h-[48px] px-6 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-sm font-extrabold inline-flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <RefreshCw className="w-4 h-4" strokeWidth={2} />
                   <span>{lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}</span>
@@ -708,17 +812,19 @@ export default function App() {
             /* Outdoor Worker View */
             <div className={isWorkerMapFullscreen ? 'h-full w-full' : ''}>
               {showSettings ? (
-                <WorkerSettings
-                  profile={userProfile}
-                  savedLocation={savedLocation}
-                  heatNotifyEnabled={heatNotifyEnabled}
-                  onToggleHeatNotify={handleToggleHeatNotify}
-                  lang={lang}
-                  onChangeLang={setLang}
-                  onProfileUpdated={handleSettingsUpdated}
-                  onAccountDeleted={handleAccountDeleted}
-                  onClose={() => setShowSettings(false)}
-                />
+                <Suspense fallback={routeFallback}>
+                  <WorkerSettings
+                    profile={userProfile}
+                    savedLocation={savedLocation}
+                    heatNotifyEnabled={heatNotifyEnabled}
+                    onToggleHeatNotify={handleToggleHeatNotify}
+                    lang={lang}
+                    onChangeLang={setLang}
+                    onProfileUpdated={handleSettingsUpdated}
+                    onAccountDeleted={handleAccountDeleted}
+                    onClose={() => setShowSettings(false)}
+                  />
+                </Suspense>
               ) : (
                 <>
                   {activeWorkerTab === 'home' && (
@@ -735,60 +841,68 @@ export default function App() {
                       locationWeatherStatus={locationWeatherStatus}
                       locationMessage={locationMessage}
                       onRefreshLocationWeather={handleRefreshLocationWeather}
-                      onNavigateTab={(tab) => setActiveWorkerTab(tab)}
+                      onNavigateTab={(tab) => handleNavigateWorkerTab(tab)}
                       reliefPoints={reliefPoints}
                       todayBreakCount={todayBreakCount}
                     />
                   )}
 
                   {activeWorkerTab === 'map' && (
-                    <WorkerMap
-                      zones={zones}
-                      reliefPoints={reliefPoints}
-                      selectedZoneId={selectedZoneId}
-                      onSelectZone={handleSelectZoneManual}
-                      lang={lang}
-                      userCoords={userCoords}
-                      locationWeather={locationWeather}
-                      locationWeatherStatus={locationWeatherStatus}
-                      onLocateMe={handleAutoDetectLocation}
-                      isLocating={isLocating}
-                      locationMessage={locationMessage}
-                      onNavigateTab={(tab) => setActiveWorkerTab(tab)}
-                    />
+                    <Suspense fallback={routeFallback}>
+                      <WorkerMap
+                        zones={zones}
+                        reliefPoints={reliefPoints}
+                        selectedZoneId={selectedZoneId}
+                        onSelectZone={handleSelectZoneManual}
+                        lang={lang}
+                        userCoords={userCoords}
+                        locationWeather={locationWeather}
+                        locationWeatherStatus={locationWeatherStatus}
+                        onLocateMe={handleAutoDetectLocation}
+                        isLocating={isLocating}
+                        locationMessage={locationMessage}
+                        onNavigateTab={(tab) => handleNavigateWorkerTab(tab)}
+                      />
+                    </Suspense>
                   )}
 
                   {activeWorkerTab === 'coolroute' && (
-                    <WorkerCoolRoute
-                      zones={zones}
-                      reliefPoints={reliefPoints}
-                      selectedZoneId={selectedZoneId}
-                      userCoords={userCoords}
-                      onLocateMe={handleAutoDetectLocation}
-                      isLocating={isLocating}
-                      lang={lang}
-                    />
+                    <Suspense fallback={routeFallback}>
+                      <WorkerCoolRoute
+                        zones={zones}
+                        reliefPoints={reliefPoints}
+                        selectedZoneId={selectedZoneId}
+                        userCoords={userCoords}
+                        onLocateMe={handleAutoDetectLocation}
+                        isLocating={isLocating}
+                        lang={lang}
+                      />
+                    </Suspense>
                   )}
 
                   {activeWorkerTab === 'nearby' && (
-                    <WorkerNearby
-                      reliefPoints={reliefPoints}
-                      zones={zones}
-                      selectedZoneId={selectedZoneId}
-                      userCoords={userCoords}
-                      lang={lang}
-                    />
+                    <Suspense fallback={routeFallback}>
+                      <WorkerNearby
+                        reliefPoints={reliefPoints}
+                        zones={zones}
+                        selectedZoneId={selectedZoneId}
+                        userCoords={userCoords}
+                        lang={lang}
+                      />
+                    </Suspense>
                   )}
 
                   {activeWorkerTab === 'alerts' && (
-                    <WorkerAlerts
-                      alerts={alerts}
-                      zones={zones}
-                      selectedZoneId={selectedZoneId}
-                      lang={lang}
-                      onRefreshBreaks={loadData}
-                      todayBreakCount={todayBreakCount}
-                    />
+                    <Suspense fallback={routeFallback}>
+                      <WorkerAlerts
+                        alerts={alerts}
+                        zones={zones}
+                        selectedZoneId={selectedZoneId}
+                        lang={lang}
+                        onRefreshBreaks={loadData}
+                        todayBreakCount={todayBreakCount}
+                      />
+                    </Suspense>
                   )}
                 </>
               )}
@@ -796,10 +910,7 @@ export default function App() {
               {/* Worker Mobile-first Bottom Navigation Tabs */}
               <BottomNav
                 activeTab={activeWorkerTab}
-                setActiveTab={(tab) => {
-                  setShowSettings(false);
-                  setActiveWorkerTab(tab);
-                }}
+                setActiveTab={handleNavigateWorkerTab}
                 lang={lang}
                 alertsCount={alerts.filter((a) => a.level === 'extreme').length}
               />
@@ -811,5 +922,6 @@ export default function App() {
         <OfflineIndicator lang={lang} />
       </div>
     </ErrorBoundary>
+    </MotionConfig>
   );
 }

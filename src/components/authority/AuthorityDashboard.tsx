@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   BellRing,
   Building,
+  ChevronDown,
   Clock,
   Info,
   LogOut,
@@ -88,6 +89,7 @@ interface Props {
 export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
   const reliefPoints = staticReliefPoints as ReliefPoint[];
   const [activeTab, setActiveTab] = useState<AuthorityTab>('escalation');
+  const [showAllWardsTable, setShowAllWardsTable] = useState<boolean>(false);
 
   // Hotspots & Priority Table states (Read-Only Open-Meteo + static relief points)
   const [areas, setAreas] = useState<AuthorityHotspotArea[]>([]);
@@ -241,28 +243,23 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
   const activeAlertsCount = overview?.stats.totalActiveAlerts ?? 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-16">
-      {/* Authority Header Banner */}
-      <div className="bg-[#1B2340] text-white rounded-[20px] p-5 sm:p-6 shadow-lg border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-7 sm:space-y-8 pb-16">
+      {/* Authority Header Banner (Coastal Almanac Bay Teal) */}
+      <div className="bg-[#0B3B3C] text-white rounded-[14px] p-5 sm:p-6 shadow-sm border border-white/12 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-600 text-white shadow-sm shrink-0">
-            <Building className="h-6 w-6" strokeWidth={1.75} />
+          <div className="flex h-12 w-12 items-center justify-center rounded-[12px] bg-[#D95D39] text-white shadow-xs shrink-0">
+            <Building className="h-6 w-6" strokeWidth={1.85} />
           </div>
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
-              {lang === 'ta'
-                ? 'ஹீட்கார்ட் • அதிகாரப்பூர்வ வெப்ப கட்டுப்பாட்டு மையம்'
-                : 'Chennai Heat Guard · GCC Authority Console'}
-            </span>
-            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
               {lang === 'ta'
                 ? 'தானியங்கி வெப்ப எச்சரிக்கை & ஹாட்ஸ்பாட் மேலாண்மை'
-                : 'Automatic Alert Escalation & Regional Hotspot Command'}
+                : 'Authority Console · Heat Escalation & Hotspots'}
             </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs sm:text-sm text-teal-100/85 mt-0.5">
               {lang === 'ta'
                 ? 'Open-Meteo நேரடி தரவு • FCM & SMS எச்சரிக்கை அமைப்பு • நிலையான நிவாரண மைய வரைபடம்'
-                : 'Live Open-Meteo 4-tier detection • FCM & SMS auto-escalation • Read-only ward hotspot analytics'}
+                : 'Live Open-Meteo detection • Prototype FCM/SMS escalation • Ward relief-gap analytics'}
             </p>
           </div>
         </div>
@@ -270,9 +267,9 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
           {firebaseUser ? (
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-slate-100">
+              <span className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[10px] bg-white/10 border border-white/15 text-xs font-bold text-teal-50">
                 <ShieldCheck
-                  className={`w-4 h-4 ${isAdmin ? 'text-emerald-400' : 'text-amber-300'}`}
+                  className={`w-4 h-4 ${isAdmin ? 'text-emerald-300' : 'text-[#F7A57B]'}`}
                 />
                 <span>
                   {isAdmin ? 'Admin:' : 'Signed in:'} {firebaseUser.email}
@@ -281,7 +278,7 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
               <button
                 type="button"
                 onClick={() => signOutFirebase()}
-                className="min-h-[48px] min-w-[48px] rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 flex items-center justify-center transition cursor-pointer"
+                className="min-h-[48px] min-w-[48px] rounded-[10px] bg-white/10 hover:bg-white/15 border border-white/15 text-teal-50 flex items-center justify-center transition cursor-pointer"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -292,7 +289,7 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
             <button
               type="button"
               onClick={handleSignInAdmin}
-              className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1B2340] text-sm font-extrabold transition cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white text-sm font-extrabold transition cursor-pointer"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Admin Google Sign-In</span>
@@ -309,16 +306,16 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <button
           type="button"
           onClick={() => setActiveTab('escalation')}
-          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
             activeTab === 'escalation'
-              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
               : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
           <BellRing className="w-4 h-4" />
           <span>Alert Escalation Center</span>
           {activeAlertsCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-extrabold tabular-nums">
+            <span className="px-2 py-0.5 rounded-full bg-[#B91C1C] text-white text-xs font-extrabold tabular-nums">
               {activeAlertsCount}
             </span>
           )}
@@ -327,9 +324,9 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <button
           type="button"
           onClick={() => setActiveTab('locations')}
-          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
             activeTab === 'locations'
-              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
               : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
@@ -340,9 +337,9 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <button
           type="button"
           onClick={() => setActiveTab('settings')}
-          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
             activeTab === 'settings'
-              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
               : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
@@ -353,9 +350,9 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
         <button
           type="button"
           onClick={() => setActiveTab('hotspots')}
-          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl text-sm font-bold transition cursor-pointer ${
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
             activeTab === 'hotspots'
-              ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340]'
+              ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
               : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
@@ -435,134 +432,194 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
               lang={lang}
             />
 
-            {/* SECTION 2: PRIORITY TABLE */}
-            <section className="space-y-3">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-amber-500">
-                  02 &middot; {lang === 'ta' ? 'முன்னுரிமை அட்டவணை' : 'PRIORITY TABLE'}
-                </span>
-                <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-stone-100">
-                  {lang === 'ta'
-                    ? 'தீவிர வெப்ப நேரங்கள் × நிவாரண இடைவெளி தரவரிசை'
-                    : 'Areas Ranked by (Extreme Hours Today × Relief Gap)'}
-                </h3>
-                <p className="text-xs text-stone-600 dark:text-stone-400 mt-0.5">
-                  {lang === 'ta'
-                    ? 'நிவாரண இடைவெளி = 500 மீட்டருக்குள் உள்ள நிழல்/தண்ணீர் மையங்கள் குறைய குறைய மதிப்பெண் அதிகரிக்கும்: max(0, 3 − மையங்கள்).'
-                    : 'Relief Gap = max(0, 3 − shade/water points within 500 m). Fewer points within 500 m yields a higher score.'}
-                </p>
+            {/* PRIORITY WARDS SUMMARY + EXPANDABLE FULL 10-WARD BREAKDOWN */}
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h3 className="text-base sm:text-lg font-extrabold text-[var(--hg-text)]">
+                    {lang === 'ta'
+                      ? 'முன்னுரிமை வார்டுகள் (தீவிர வெப்பம் × நிவாரண இடைவெளி)'
+                      : 'Top Priority Wards (Extreme Hours × Relief Gap)'}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[var(--hg-text-muted)] mt-0.5">
+                    {lang === 'ta'
+                      ? 'நிவாரண இடைவெளி = max(0, 3 − 500 மீட்டருக்குள் உள்ள மையங்கள்).'
+                      : 'Relief Gap = max(0, 3 − shade/water points within 500 m).'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAllWardsTable((v) => !v)}
+                  aria-expanded={showAllWardsTable}
+                  className="min-h-[44px] px-4 rounded-[10px] bg-[var(--hg-surface)] hover:bg-[var(--hg-surface-muted)] border border-[var(--hg-border-strong)] text-xs sm:text-sm font-bold text-[var(--hg-text)] inline-flex items-center gap-2 cursor-pointer transition"
+                >
+                  <span>
+                    {showAllWardsTable
+                      ? lang === 'ta'
+                        ? 'முழு அட்டவணையை மறை'
+                        : 'Hide full 10-ward table'
+                      : lang === 'ta'
+                        ? `அனைத்து ${priorityRows.length} வார்டுகளையும் காண்க`
+                        : `View all ${priorityRows.length} wards breakdown`}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 ${
+                      showAllWardsTable ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
               </div>
 
-              <div className="bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 shadow-sm overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-stone-50 dark:bg-stone-950/70 border-b border-stone-200 dark:border-stone-800 text-[11px] font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                        <th className="py-3 px-4">{lang === 'ta' ? 'தரம்' : 'Rank'}</th>
-                        <th className="py-3 px-4">{lang === 'ta' ? 'பகுதி' : 'Area'}</th>
-                        <th className="py-3 px-4 text-right">{lang === 'ta' ? 'தற்போதைய HI' : 'Heat Index'}</th>
-                        <th className="py-3 px-4 text-right">{lang === 'ta' ? 'தீவிர மணி (>41°C)' : 'Extreme Hrs'}</th>
-                        <th className="py-3 px-4 text-right">{lang === 'ta' ? 'நிழல் (≤500m)' : 'Shade ≤500m'}</th>
-                        <th className="py-3 px-4 text-right">{lang === 'ta' ? 'தண்ணீர் (≤500m)' : 'Water ≤500m'}</th>
-                        <th className="py-3 px-4 text-right">{lang === 'ta' ? 'இடைவெளி' : 'Relief Gap'}</th>
-                        <th className="py-3 px-4 text-right">{lang === 'ta' ? 'மதிப்பெண் (மணி × இடைவெளி)' : 'Score (Hrs × Gap)'}</th>
-                        <th className="py-3 px-4">{lang === 'ta' ? 'பரிந்துரைக்கப்படும் நடவடிக்கை' : 'Suggested Action'}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-stone-200/80 dark:divide-stone-800 text-xs sm:text-sm">
-                      {priorityRows.map((row, idx) => (
-                        <tr
-                          key={row.id}
-                          className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors"
-                        >
-                          <td className="py-3 px-4 font-black text-stone-900 dark:text-stone-100">
-                            #{idx + 1}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="font-bold text-stone-900 dark:text-stone-100">
-                              {lang === 'ta' ? row.name_ta : row.name}
-                            </div>
-                            <div className="text-[11px] text-stone-500">Ward {row.ward_no}</div>
-                          </td>
-                          <td className="py-3 px-4 text-right font-bold tabular-nums">
-                            <span
-                              className={
-                                row.heatIndex > 41
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : row.heatIndex >= 36
-                                    ? 'text-orange-600 dark:text-orange-400'
-                                    : row.heatIndex >= 32
-                                      ? 'text-amber-600 dark:text-amber-400'
-                                      : 'text-emerald-600 dark:text-emerald-400'
-                              }
-                            >
-                              {row.heatIndex.toFixed(1)}°C
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right font-bold tabular-nums text-stone-800 dark:text-stone-200">
-                            {row.extremeHoursToday}h
-                          </td>
-                          <td className="py-3 px-4 text-right tabular-nums text-stone-700 dark:text-stone-300">
-                            {row.shadeWithin500m}
-                          </td>
-                          <td className="py-3 px-4 text-right tabular-nums text-stone-700 dark:text-stone-300">
-                            {row.waterWithin500m}
-                          </td>
-                          <td className="py-3 px-4 text-right font-extrabold tabular-nums text-orange-600 dark:text-orange-400">
-                            {row.reliefGap}
-                          </td>
-                          <td className="py-3 px-4 text-right font-black tabular-nums text-stone-900 dark:text-white">
-                            <span>{row.priorityScore}</span>
-                            <span className="block text-[10px] font-normal text-stone-500">
-                              ({row.extremeHoursToday} × {row.reliefGap})
-                            </span>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="inline-block px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-800 dark:text-stone-200">
-                              {lang === 'ta' ? row.suggestedActionTa : row.suggestedActionEn}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+              {/* Top 3 Priority Wards Quick Glance */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {priorityRows.slice(0, 3).map((row, idx) => (
+                  <div key={row.id} className="hg-card p-5 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-extrabold text-[var(--hg-text-muted)] tabular-nums">
+                          #{idx + 1} · Ward {row.ward_no}
+                        </span>
+                        <h4 className="text-base font-extrabold text-[var(--hg-text)] mt-0.5">
+                          {lang === 'ta' ? row.name_ta : row.name}
+                        </h4>
+                      </div>
+                      <span
+                        className={`text-lg font-extrabold tabular-nums ${
+                          row.heatIndex > 41
+                            ? 'text-[#B91C1C] dark:text-rose-400'
+                            : row.heatIndex >= 36
+                              ? 'text-[#C2410C] dark:text-orange-400'
+                              : row.heatIndex >= 32
+                                ? 'text-[#B45309] dark:text-amber-300'
+                                : 'text-[#15803D] dark:text-emerald-400'
+                        }`}
+                      >
+                        {row.heatIndex.toFixed(1)}°C
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-[var(--hg-text-secondary)] pt-2 border-t border-[var(--hg-border)] tabular-nums">
+                      <span>
+                        {lang === 'ta' ? 'இடைவெளி' : 'Gap'}: <strong>{row.reliefGap}</strong>
+                      </span>
+                      <span>
+                        {lang === 'ta' ? 'மதிப்பெண்' : 'Score'}: <strong>{row.priorityScore}</strong>
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-[var(--hg-link)]">
+                      {lang === 'ta' ? row.suggestedActionTa : row.suggestedActionEn}
+                    </p>
+                  </div>
+                ))}
               </div>
+
+              {showAllWardsTable && (
+                <div className="hg-card overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-[var(--hg-surface-muted)] border-b border-[var(--hg-border)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)]">
+                          <th className="py-3 px-4">{lang === 'ta' ? 'தரம்' : 'Rank'}</th>
+                          <th className="py-3 px-4">{lang === 'ta' ? 'பகுதி' : 'Area'}</th>
+                          <th className="py-3 px-4 text-right">{lang === 'ta' ? 'தற்போதைய HI' : 'Heat Index'}</th>
+                          <th className="py-3 px-4 text-right">{lang === 'ta' ? 'தீவிர மணி (>41°C)' : 'Extreme Hrs'}</th>
+                          <th className="py-3 px-4 text-right">{lang === 'ta' ? 'நிழல் (≤500m)' : 'Shade ≤500m'}</th>
+                          <th className="py-3 px-4 text-right">{lang === 'ta' ? 'தண்ணீர் (≤500m)' : 'Water ≤500m'}</th>
+                          <th className="py-3 px-4 text-right">{lang === 'ta' ? 'இடைவெளி' : 'Relief Gap'}</th>
+                          <th className="py-3 px-4 text-right">{lang === 'ta' ? 'மதிப்பெண்' : 'Score'}</th>
+                          <th className="py-3 px-4">{lang === 'ta' ? 'பரிந்துரை' : 'Suggested Action'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--hg-border)] text-xs sm:text-sm">
+                        {priorityRows.map((row, idx) => (
+                          <tr
+                            key={row.id}
+                            className="hover:bg-[var(--hg-surface-muted)]/60 transition-colors"
+                          >
+                            <td className="py-3 px-4 font-extrabold text-[var(--hg-text)] tabular-nums">
+                              #{idx + 1}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="font-bold text-[var(--hg-text)]">
+                                {lang === 'ta' ? row.name_ta : row.name}
+                              </div>
+                              <div className="text-[11px] text-[var(--hg-text-muted)]">Ward {row.ward_no}</div>
+                            </td>
+                            <td className="py-3 px-4 text-right font-bold tabular-nums">
+                              <span
+                                className={
+                                  row.heatIndex > 41
+                                    ? 'text-[#B91C1C] dark:text-rose-400'
+                                    : row.heatIndex >= 36
+                                      ? 'text-[#C2410C] dark:text-orange-400'
+                                      : row.heatIndex >= 32
+                                        ? 'text-[#B45309] dark:text-amber-300'
+                                        : 'text-[#15803D] dark:text-emerald-400'
+                                }
+                              >
+                                {row.heatIndex.toFixed(1)}°C
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right font-bold tabular-nums text-[var(--hg-text)]">
+                              {row.extremeHoursToday}h
+                            </td>
+                            <td className="py-3 px-4 text-right tabular-nums text-[var(--hg-text-secondary)]">
+                              {row.shadeWithin500m}
+                            </td>
+                            <td className="py-3 px-4 text-right tabular-nums text-[var(--hg-text-secondary)]">
+                              {row.waterWithin500m}
+                            </td>
+                            <td className="py-3 px-4 text-right font-extrabold tabular-nums text-[#C2410C] dark:text-orange-400">
+                              {row.reliefGap}
+                            </td>
+                            <td className="py-3 px-4 text-right font-extrabold tabular-nums text-[var(--hg-text)]">
+                              <span>{row.priorityScore}</span>
+                              <span className="block text-[10px] font-normal text-[var(--hg-text-muted)]">
+                                ({row.extremeHoursToday} × {row.reliefGap})
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className="inline-block px-2.5 py-1 rounded-[8px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-xs font-bold text-[var(--hg-text)]">
+                                {lang === 'ta' ? row.suggestedActionTa : row.suggestedActionEn}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </section>
 
-            {/* SECTION 3: SUMMARY */}
+            {/* RECOMMENDED MIDDAY-REST WINDOW (Explicitly Recommendation & Not Enforced) */}
             <section className="space-y-3">
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-500">
-                  03 &middot; {lang === 'ta' ? 'சுருக்கம்' : 'SUMMARY'}
-                </span>
-                <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-stone-100">
-                  {lang === 'ta'
-                    ? 'மதிய ஓய்வு நேர வழிகாட்டுதல்'
-                    : 'Recommended Midday-Rest Window'}
-                </h3>
-              </div>
+              <h3 className="text-base sm:text-lg font-extrabold text-[var(--hg-text)]">
+                {lang === 'ta'
+                  ? 'மதிய ஓய்வு நேர வழிகாட்டுதல்'
+                  : 'Recommended Midday-Rest Window'}
+              </h3>
 
-              <div className="bg-amber-50 dark:bg-amber-950/25 border border-amber-300 dark:border-amber-800/70 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/70 rounded-[14px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <div className="h-11 w-11 rounded-2xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <div className="h-11 w-11 rounded-[10px] bg-amber-500/20 text-[#B45309] dark:text-amber-300 flex items-center justify-center shrink-0">
                     <Clock className="w-6 h-6" />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-md bg-amber-500 text-stone-950 text-[11px] font-black uppercase tracking-wide">
+                      <span className="px-2.5 py-0.5 rounded-[6px] bg-[#B45309] text-white text-[11px] font-extrabold uppercase tracking-wide">
                         {lang === 'ta' ? 'பரிந்துரை (Recommendation)' : 'Recommendation'}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-md bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-[11px] font-bold uppercase tracking-wide">
+                      <span className="px-2.5 py-0.5 rounded-[6px] bg-[var(--hg-surface)] border border-[var(--hg-border-strong)] text-[var(--hg-text-secondary)] text-[11px] font-bold uppercase tracking-wide">
                         {lang === 'ta' ? 'கட்டாயப்படுத்தப்படவில்லை (Not Enforced)' : 'Not Enforced'}
                       </span>
                     </div>
-                    <p className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-stone-100">
+                    <p className="text-sm sm:text-base font-extrabold text-[var(--hg-text)]">
                       {lang === 'ta'
                         ? 'வெப்ப அபாயம் தீவிரமாக (> 41°C) இருக்கும்போது, 12:00 – 16:00 மணி வரை கடினமான வெளிப்புற வேலைகளுக்கு ஓய்வு அளிக்கப் பரிந்துரைக்கப்படுகிறது.'
                         : 'Recommended midday-rest window: 12:00–16:00 when heat index risk is extreme (> 41°C).'}
                     </p>
-                    <p className="text-xs text-stone-600 dark:text-stone-400 flex items-center gap-1.5">
+                    <p className="text-xs text-[var(--hg-text-secondary)] flex items-center gap-1.5">
                       <Info className="w-3.5 h-3.5 shrink-0" />
                       <span>
                         {lang === 'ta'

@@ -268,7 +268,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
       <div className="w-full max-w-lg space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1B2340] text-amber-300 shadow-md mx-auto">
+          <div className="inline-flex h-14 w-14 items-center justify-center rounded-[14px] bg-[#D95D39] text-white shadow-sm mx-auto">
             <Thermometer className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div className="space-y-1">
@@ -313,7 +313,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   aria-pressed={lang === 'en'}
                   className={`min-h-[48px] rounded-lg text-sm font-extrabold transition cursor-pointer ${
                     lang === 'en'
-                      ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] shadow-xs'
+                      ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] shadow-xs'
                       : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
                   }`}
                 >
@@ -323,9 +323,9 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   type="button"
                   onClick={() => handleLanguageChange('ta')}
                   aria-pressed={lang === 'ta'}
-                  className={`min-h-[48px] rounded-lg text-sm font-extrabold transition cursor-pointer ${
+                  className={`min-h-[48px] rounded-[8px] text-sm font-extrabold transition cursor-pointer ${
                     lang === 'ta'
-                      ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] shadow-xs'
+                      ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] shadow-xs'
                       : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
                   }`}
                 >
@@ -495,7 +495,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   type="button"
                   onClick={handleDetectCurrentLocation}
                   disabled={locatingGps}
-                  className="min-h-[40px] px-3 rounded-xl bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] border border-[var(--hg-border)] text-xs font-extrabold text-[#1B2340] dark:text-amber-300 inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-3 rounded-[10px] bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] border border-[var(--hg-border)] text-xs font-extrabold text-[var(--hg-link)] inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                 >
                   <LocateFixed
                     className={`w-4 h-4 shrink-0 ${locatingGps ? 'animate-spin' : ''}`}
@@ -596,7 +596,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                     setTouched((prev) => ({ ...prev, consent: true }));
                     runFieldValidation({ consent: checked });
                   }}
-                  className="h-5 w-5 mt-0.5 shrink-0 accent-[#1B2340] dark:accent-amber-400 cursor-pointer"
+                  className="h-5 w-5 mt-0.5 shrink-0 accent-[var(--hg-action-bg)] cursor-pointer"
                 />
                 <span>
                   I agree to receive heat alerts and to my details being stored for this purpose
@@ -624,7 +624,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
             <button
               type="submit"
               disabled={!consent || saving}
-              className="w-full min-h-[52px] px-5 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] dark:hover:bg-amber-300 text-white text-base font-extrabold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="w-full min-h-[52px] px-5 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-base font-extrabold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               {saving ? (
                 <>

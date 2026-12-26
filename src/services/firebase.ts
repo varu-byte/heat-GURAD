@@ -38,7 +38,7 @@ import {
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'varunsaiprabhu14@gmail.com';
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const app = getApps().find((a) => a.name === '[DEFAULT]') ?? initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();

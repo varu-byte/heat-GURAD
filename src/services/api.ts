@@ -61,7 +61,9 @@ export async function fetchAllZones(): Promise<ZoneDetail[]> {
 
 export async function fetchZoneDetail(zoneId: string): Promise<ZoneDetail> {
   try {
-    const res = await fetch(`/api/zones/${zoneId}`, { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout(`/api/zones/${encodeURIComponent(zoneId)}`, {
+      headers: { Accept: 'application/json' },
+    });
     return await parseJsonResponse<ZoneDetail>(res);
   } catch (err) {
     console.warn(`Network fetch failed for zone ${zoneId}, falling back to all zones cache:`, err);
@@ -83,7 +85,7 @@ export async function fetchReliefPoints(zoneId?: string, type?: string): Promise
     const params = new URLSearchParams();
     if (zoneId) params.append('zone_id', zoneId);
     if (type) params.append('type', type);
-    const res = await fetch(`/api/relief-points?${params.toString()}`, {
+    const res = await fetchWithTimeout(`/api/relief-points?${params.toString()}`, {
       headers: { Accept: 'application/json' },
     });
     return await parseJsonResponse<ReliefPoint[]>(res);
@@ -102,7 +104,7 @@ export async function recordBreakLog(data: {
   duration_mins?: number;
   note?: string;
 }) {
-  const res = await fetch('/api/breaks', {
+  const res = await fetchWithTimeout('/api/breaks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(data),
@@ -112,7 +114,7 @@ export async function recordBreakLog(data: {
 
 export async function fetchBreaks(): Promise<{ total_today: number; recent_logs: any[] }> {
   try {
-    const res = await fetch('/api/breaks', { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout('/api/breaks', { headers: { Accept: 'application/json' } });
     const data = await parseJsonResponse<{ total_today: number; recent_logs: any[] }>(res);
     try {
       localStorage.setItem(STORAGE_KEY_BREAKS, JSON.stringify(data));
@@ -132,7 +134,7 @@ export async function fetchBreaks(): Promise<{ total_today: number; recent_logs:
 
 export async function fetchAlerts(): Promise<HeatAlert[]> {
   try {
-    const res = await fetch('/api/alerts', { headers: { Accept: 'application/json' } });
+    const res = await fetchWithTimeout('/api/alerts', { headers: { Accept: 'application/json' } });
     const data = await parseJsonResponse<HeatAlert[]>(res);
     try {
       localStorage.setItem(STORAGE_KEY_ALERTS, JSON.stringify(data));

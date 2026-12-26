@@ -102,7 +102,7 @@ export const LayerControl: React.FC<LayerControlProps> = ({
       </button>
 
       {expanded && (
-        <div className="mt-2 w-[240px] hg-glass rounded-2xl p-3 space-y-2 z-30">
+        <div className="hg-popover-enter mt-2 w-[240px] hg-glass rounded-2xl p-3 space-y-2 z-30">
           {/* Base Map Style */}
           <div
             role="group"

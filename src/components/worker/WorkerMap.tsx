@@ -228,6 +228,7 @@ export const WorkerMap: React.FC<Props> = ({
 
   const [selectedZoneInfo, setSelectedZoneInfo] = useState<ZoneDetail | null>(null);
   const [showUserLocationCard, setShowUserLocationCard] = useState(false);
+  const [showMobileLegend, setShowMobileLegend] = useState(false);
   const [weatherStatus, setWeatherStatus] = useState<WeatherServiceStatus>(getWeatherStatus);
 
   useEffect(() => {
@@ -423,13 +424,13 @@ export const WorkerMap: React.FC<Props> = ({
         const labelText = lang === 'ta' ? zone.name_ta : zone.name;
         const markerHtml = `
           <div style="
-            background-color: #1B2340;
+            background-color: #0B3B3C;
             color: #ffffff;
             font-weight: 800;
             font-size: 12px;
             border-radius: 9999px;
             padding: 4px 10px 4px 6px;
-            box-shadow: 0 4px 12px rgba(27,35,64,0.38);
+            box-shadow: 0 4px 12px rgba(11,59,60,0.38);
             border: 2px solid ${circleColor};
             display: inline-flex;
             align-items: center;
@@ -498,7 +499,7 @@ export const WorkerMap: React.FC<Props> = ({
       const centerOverlayHtml = `
         <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);cursor:pointer;">
           <div style="
-            background:#1B2340;
+            background:#0B3B3C;
             color:#ffffff;
             font-size:11px;
             font-weight:800;
@@ -517,7 +518,7 @@ export const WorkerMap: React.FC<Props> = ({
             border-radius:50%;
             background:${circleColor};
             border:3px solid #ffffff;
-            box-shadow:0 0 0 4px rgba(27,35,64,0.28);
+            box-shadow:0 0 0 4px rgba(11,59,60,0.28);
           "></div>
         </div>
       `;
@@ -553,7 +554,7 @@ export const WorkerMap: React.FC<Props> = ({
           className: 'relief-cluster-pin',
           html: `
             <div style="
-              background:#1B2340;
+              background:#0B3B3C;
               color:#ffffff;
               width:34px;
               height:34px;
@@ -564,7 +565,7 @@ export const WorkerMap: React.FC<Props> = ({
               font-size:12px;
               font-weight:800;
               border:2.5px solid #ffffff;
-              box-shadow:0 4px 12px rgba(27,35,64,0.4);
+              box-shadow:0 4px 12px rgba(11,59,60,0.4);
               cursor:pointer;
             ">
               +${item.points.length}
@@ -615,9 +616,9 @@ export const WorkerMap: React.FC<Props> = ({
       pointMarker.bindPopup(`
         <div style="min-width:200px;">
           <div style="font-size:11px;font-weight:800;color:${bgColor};text-transform:uppercase;">
-            ${rp.type} · ${rp.verified ? 'GCC Verified' : 'Community'}
+            ${rp.type} · ${rp.verified ? (lang === 'ta' ? 'பட்டியலிடப்பட்ட இடம்' : 'Listed Relief Point') : (lang === 'ta' ? 'சமூக இடம்' : 'Community Spot')}
           </div>
-          <div style="font-size:14px;font-weight:800;color:#1B2340;margin-top:3px;">
+          <div style="font-size:14px;font-weight:800;color:#0B2627;margin-top:3px;">
             ${lang === 'ta' ? rp.name_ta : rp.name}
           </div>
           <p style="font-size:12px;color:#475569;margin:4px 0 8px 0;">
@@ -627,7 +628,7 @@ export const WorkerMap: React.FC<Props> = ({
             href="https://www.google.com/maps/dir/?api=1&destination=${rp.lat},${rp.lng}"
             target="_blank"
             rel="noopener noreferrer"
-            style="display:block;text-align:center;background:#1B2340;color:#ffffff;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:800;text-decoration:none;"
+            style="display:block;text-align:center;background:#0B3B3C;color:#ffffff;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:800;text-decoration:none;"
           >
             ${lang === 'ta' ? 'வழி காட்டுக' : 'Get Directions'} →
           </a>
@@ -786,7 +787,7 @@ export const WorkerMap: React.FC<Props> = ({
                 onClick={() => focusZoneFromPanel(zone)}
                 className={`w-full min-h-[72px] p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-3 ${token.borderAccentClass} ${
                   isSelected
-                    ? 'bg-[#1B2340] text-white border-[#1B2340] dark:bg-white/12 dark:border-amber-400/60 shadow-sm'
+                    ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] border-[var(--hg-action-bg)] shadow-sm'
                     : 'bg-[var(--hg-surface)] border-[var(--hg-border)] hover:bg-[var(--hg-surface-muted)] text-[var(--hg-text)]'
                 }`}
               >
@@ -918,18 +919,32 @@ export const WorkerMap: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Floating Risk Legend (compact on 360px so it never overlaps LayerControl) */}
-        <div className="absolute top-[68px] left-3 z-10 space-y-2 max-w-[170px] sm:max-w-[235px]">
+        {/* Floating Risk Legend (collapsible pill on mobile so 360px map canvas stays open) */}
+        <div className="absolute top-[68px] left-3 z-10 space-y-2 max-w-[205px] sm:max-w-[235px]">
+          <button
+            type="button"
+            onClick={() => setShowMobileLegend((v) => !v)}
+            aria-expanded={showMobileLegend}
+            className="sm:hidden hg-glass min-h-[44px] px-3.5 rounded-full text-xs font-extrabold text-[var(--hg-text)] inline-flex items-center gap-2 shadow-sm cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+              <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+              <span className="w-2 h-2 rounded-full bg-[#D97706]" />
+              <span className="w-2 h-2 rounded-full bg-[#DC2626]" />
+            </span>
+            <span>{lang === 'ta' ? 'வழிகாட்டி' : 'Legend'}</span>
+          </button>
+
           <div
             aria-label={lang === 'ta' ? 'வெப்ப ஆபத்து வழிகாட்டி' : 'Heat risk legend'}
-            className="hg-glass rounded-2xl px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-xs space-y-1.5"
+            className={`${showMobileLegend ? 'block' : 'hidden sm:block'} hg-glass rounded-[12px] px-3 py-2.5 text-xs space-y-1.5`}
           >
-            <p className="font-extrabold text-[11px] sm:text-xs text-[var(--hg-text)]">
+            <p className="font-extrabold text-xs text-[var(--hg-text)]">
               {lang === 'ta' ? 'வெப்ப ஆபத்து' : 'Heat Risk'}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px] font-semibold text-[var(--hg-text-secondary)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A] shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#15803D] shrink-0" />
                 {lang === 'ta' ? 'குறைவு <32°' : 'Low <32°'}
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -1083,7 +1098,7 @@ export const WorkerMap: React.FC<Props> = ({
                     href={`https://www.google.com/maps/dir/?api=1&destination=${nearestForSheet.point.lat},${nearestForSheet.point.lng}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full min-h-[48px] px-4 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold flex items-center justify-center gap-2 transition"
+                    className="w-full min-h-[48px] px-4 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-sm font-extrabold flex items-center justify-center gap-2 transition"
                   >
                     <Navigation className="w-4 h-4 shrink-0" strokeWidth={2} />
                     <span>
@@ -1158,7 +1173,7 @@ export const WorkerMap: React.FC<Props> = ({
                       href={`https://www.google.com/maps/dir/?api=1&destination=${nearestForSheet.point.lat},${nearestForSheet.point.lng}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full min-h-[48px] px-4 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold flex items-center justify-center gap-2 transition"
+                      className="w-full min-h-[48px] px-4 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-sm font-extrabold flex items-center justify-center gap-2 transition"
                     >
                       <Navigation className="w-4 h-4 shrink-0" strokeWidth={2} />
                       <span>

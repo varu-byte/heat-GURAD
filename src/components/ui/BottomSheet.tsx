@@ -36,7 +36,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       role="dialog"
       aria-modal="false"
       aria-label={title || 'Location details'}
-      className={`hg-glass rounded-t-[20px] sm:rounded-[20px] p-5 max-h-[72vh] overflow-y-auto scrollbar-thin transition-all duration-200 ${className}`.trim()}
+      className={`hg-glass hg-sheet-enter rounded-t-[20px] sm:rounded-[20px] p-5 max-h-[72vh] overflow-y-auto scrollbar-thin transition-[background-color,border-color,box-shadow] duration-200 ${className}`.trim()}
     >
       {/* Mobile drag handle indicator */}
       <div className="w-10 h-1.5 rounded-full bg-[var(--hg-border-strong)] mx-auto mb-3 sm:hidden" aria-hidden="true" />

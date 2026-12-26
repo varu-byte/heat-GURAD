@@ -16,9 +16,9 @@ const PADDING_MAP = {
 const VARIANT_MAP = {
   default: 'hg-card',
   muted:
-    'rounded-[18px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] transition-colors duration-200',
-  glass: 'hg-glass rounded-[18px] transition-colors duration-200',
-  flat: 'rounded-[18px] bg-[var(--hg-surface)] border border-[var(--hg-border)] transition-colors duration-200',
+    'rounded-[14px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] transition-colors duration-200',
+  glass: 'hg-glass rounded-[14px] transition-colors duration-200',
+  flat: 'rounded-[14px] bg-[var(--hg-surface)] border border-[var(--hg-border)] transition-colors duration-200',
 };
 
 export const Card: React.FC<CardProps> = ({

@@ -1,4 +1,5 @@
 import { RiskLevel, RiskThresholds } from '../types';
+import { RISK_TOKENS } from '../theme/tokens';
 
 export const DEFAULT_RISK_THRESHOLDS: RiskThresholds = {
   moderate: 32,
@@ -124,8 +125,8 @@ export function getHeatAdvice(
   if (lang === 'ta') {
     if (risk === 'low') {
       return {
-        title: 'குறைந்த ஆபத்து (Low Risk)',
-        advice: 'வெப்பநிலை பாதுகாப்பானது. இருப்பினும் போதுமான தண்ணீர் குடித்துக் கொண்டு வேலையைத் தொடரவும்.',
+        title: 'குறைந்த வெப்ப ஆபத்து',
+        advice: 'வழக்கமான வெளிப்புறப் பணிக்கு பாதுகாப்பானது. தொடர்ந்து தண்ணீர் குடித்து தலையை வெயிலிலிருந்து பாதுகாக்கவும்.',
         actions: [
           'ஒவ்வொரு 45 நிமிடத்திற்கும் 1 டம்ளர் தண்ணீர் குடிக்கவும்',
           'தலையில் துணி அல்லது தொப்பி அணியவும்',
@@ -134,8 +135,8 @@ export function getHeatAdvice(
       };
     } else if (risk === 'moderate') {
       return {
-        title: 'மிதமான வெப்ப எச்சரிக்கை (Moderate Risk)',
-        advice: `உணரப்படும் வெப்பம் ${heatIndexValue.toFixed(1)}°C. நிழலில் இடைவேளை எடுத்து தண்ணீர் குடிக்கவும்.`,
+        title: 'மிதமான வெப்ப எச்சரிக்கை',
+        advice: `உணரப்படும் வெப்பம் ${heatIndexValue.toFixed(1)}°C. அடிக்கடி குளிர்ந்த நீர் குடித்து நிழலில் சிறு ஓய்வு எடுக்கவும்.`,
         actions: [
           'ஒவ்வொரு 30 நிமிடத்திற்கும் குளிர்ந்த நீர் பருகவும்',
           'வெயில் நேரத்தில் லேசான பருத்தி ஆடை மற்றும் தொப்பி அணியவும்',
@@ -144,24 +145,24 @@ export function getHeatAdvice(
       };
     } else if (risk === 'high') {
       return {
-        title: 'அதிக வெப்ப எச்சரிக்கை (High Risk)',
-        advice: 'வெப்ப அழுத்தம் அதிகம்! ஒவ்வொரு மணி நேரமும் நிழலில் 15 நிமிடம் ஓய்வு எடுக்கவும். எலக்ட்ரோலைட் நீர் அவசியம்.',
+        title: 'அதிக வெப்ப எச்சரிக்கை',
+        advice: 'வெப்ப அழுத்தம் அதிகம். ஒவ்வொரு மணி நேரமும் நிழலில் 15 நிமிடம் ஓய்வு எடுத்து, தண்ணீர் அல்லது ORS குடிக்கவும்.',
         actions: [
           'ஒவ்வொரு 20 நிமிடங்களுக்கும் நீர் அல்லது ORS குடிக்கவும்',
-          'நிழல் மற்றும் காற்றோட்டமான இடங்களில் ஓய்வெடுக்கவும்',
+          'ஒவ்வொரு மணி நேரமும் 15 நிமிடம் நிழல் மற்றும் காற்றோட்டமான இடத்தில் ஓய்வெடுக்கவும்',
           'அதிக எடையைத் தூக்கும் கடின வேலைகளைக் குறைக்கவும்',
-          'மயக்கம் அல்லது தலைசுற்றல் ஏற்பட்டால் உடனடியாக நிழலில் அமரவும்',
+          'மயக்கம், குமட்டல் அல்லது தலைசுற்றல் ஏற்பட்டால் உடனடியாக வேலையை நிறுத்தி நிழலில் அமரவும்',
         ],
       };
     } else {
       return {
-        title: 'தீவிர வெப்ப அபாயம்! (Extreme Risk)',
-        advice: 'ஆபத்தான வெப்ப நிலை! 12:00 முதல் 16:00 வரை கடுமையான வெளிப்புறப் பணிகளை உடனடியாக நிறுத்துங்கள்.',
+        title: 'தீவிர வெப்ப அபாயம் — கடுமையான வேலையை நிறுத்துக',
+        advice: 'வெப்பப் பக்கவாத அபாயம்! 12:00 முதல் 16:00 வரை கடுமையான வெளிப்புறப் பணிகளை நிறுத்தி நிழல் அல்லது குளிர் மையத்தில் ஓய்வெடுக்கவும்.',
         actions: [
-          'கடுமையான வெயில் வேலையை நிறுத்தி உடனே குளிர் மையத்தை அடையவும்',
-          'உடனடியாக குளிர்ந்த நீர், மோர் அல்லது ஓ.ஆர்.எஸ் பருகவும்',
-          'தோல் சிவந்து வியர்வை நின்றால் 108 அவசர சிகிச்சையை அழைக்கவும்',
-          'சக தொழிலாளர்களின் உடல்நிலையைக் கண்காணிக்கவும்',
+          'பரிந்துரை: உச்ச வெயில் நேரத்தில் (12:00–16:00) கடுமையான வெளிப்புற வேலையை நிறுத்தவும்',
+          'உடனடியாக அருகிலுள்ள குளிர் மையம் அல்லது அம்மா குடிநீர் நிலையத்தை அடையவும்',
+          'கழுத்து, முகம், மணிக்கட்டில் குளிர்ந்த நீர் தடவி, தண்ணீர், மோர் அல்லது ORS பருகவும்',
+          'குழப்பம், வியர்வை நிற்றல் அல்லது மயக்கம் ஏற்பட்டால் உடனடியாக 108 அவசர சேவையை அழைக்கவும்',
         ],
       };
     }
@@ -170,43 +171,43 @@ export function getHeatAdvice(
   if (risk === 'low') {
     return {
       title: 'Low Heat Risk',
-      advice: 'Normal outdoor work permitted. Maintain regular hydration and wear head protection.',
+      advice: 'Safe for regular outdoor work. Keep drinking water steadily and cover your head in direct sun.',
       actions: [
         'Drink 1 cup of water every 45 minutes',
-        'Wear breathable cotton clothing and a wide-brim hat',
-        'Keep an eye on hydration during midday sun',
+        'Wear light cotton clothing and a hat or head cloth',
+        'Avoid standing in direct sun for long stretches',
       ],
     };
   } else if (risk === 'moderate') {
     return {
       title: 'Moderate Heat Caution',
-      advice: `Heat Index is ${heatIndexValue.toFixed(1)}°C. Increase hydration cadence and schedule shaded micro-breaks.`,
+      advice: `Feels like ${heatIndexValue.toFixed(1)}°C. Drink cool water often and take short shade breaks.`,
       actions: [
         'Drink cool water every 30 minutes',
-        'Take 10-minute shade breaks every hour',
-        'Use wet neck cloth or head covering under direct sun',
+        'Take a 10-minute shade break every hour',
+        'Use a wet neck cloth or head covering under direct sun',
       ],
     };
   } else if (risk === 'high') {
     return {
-      title: 'High Heat Risk — Immediate Caution',
-      advice: 'Significant heat strain! Mandatory 15-minute rest breaks every hour in shade. Hydrate with electrolyte fluids.',
+      title: 'High Heat Risk — Take Regular Shade Breaks',
+      advice: 'High heat strain. Rest in the shade for 15 minutes every hour and drink water or ORS.',
       actions: [
         'Drink water or ORS every 20 minutes',
-        'Take mandatory 15-min rest in deep shade every hour',
-        'Pace strenuous physical labor and avoid prolonged direct sun',
-        'Report dizziness, nausea, or cramps immediately to supervisors',
+        'Take a 15-minute rest in deep shade every hour',
+        'Pace heavy physical work and limit time in direct sun',
+        'Stop and rest in shade immediately if you feel dizzy, nauseous, or cramped',
       ],
     };
   } else {
     return {
-      title: 'Extreme Heat Danger — Stop Heavy Work!',
-      advice: 'Dangerous heat stroke threshold! Halt strenuous outdoor manual labor between 12:00 and 16:00. Move to cooling shelters.',
+      title: 'Extreme Heat Danger — Pause Heavy Outdoor Work',
+      advice: 'Heat stroke danger. Pause heavy outdoor work between 12:00 and 16:00 and move to shade or a cooling shelter.',
       actions: [
-        'GCC Directive: Cease heavy manual labor during peak midday hours',
-        'Move immediately to nearest cooling center or Amma water station',
-        'Apply cool water to neck, face, and wrists; drink cool water with electrolytes',
-        'If confusion, cessation of sweating, or fainting occurs, call 108 emergency immediately',
+        'Recommended: Pause heavy outdoor work during peak midday hours (12:00–16:00)',
+        'Move to the nearest cooling shelter or Amma Kudineer water point',
+        'Cool your neck, face, and wrists with water and drink cool water or ORS',
+        'Call 108 immediately if someone feels confused, stops sweating, or faints',
       ],
     };
   }
@@ -230,43 +231,43 @@ export const RISK_CONFIG: Record<
   }
 > = {
   low: {
-    color: '#22c55e', // Green
+    color: RISK_TOKENS.low.hex,
     labelEn: 'LOW',
-    labelTa: 'குறைவு (LOW)',
+    labelTa: 'குறைவு',
     bgClass: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-800 dark:text-emerald-300',
     badgeClass: 'bg-emerald-600 text-white',
-    ringClass: 'ring-emerald-500',
-    barColor: '#22c55e',
-    description: 'Below 32°C — Routine monitoring & regular hydration',
+    ringClass: 'ring-emerald-600',
+    barColor: RISK_TOKENS.low.hex,
+    description: 'Below 32°C — Routine outdoor work with regular hydration',
   },
   moderate: {
-    color: '#eab308', // Yellow
+    color: RISK_TOKENS.moderate.hex,
     labelEn: 'MODERATE',
-    labelTa: 'மிதமான (MODERATE)',
-    bgClass: 'bg-yellow-500/15 border-yellow-500/40 text-yellow-800 dark:text-yellow-300',
-    badgeClass: 'bg-yellow-400 text-stone-950 font-bold',
-    ringClass: 'ring-yellow-400',
-    barColor: '#eab308',
-    description: '32°C to 36°C — Advisory warning & shaded micro-breaks',
+    labelTa: 'மிதமானது',
+    bgClass: 'bg-amber-500/15 border-amber-500/40 text-amber-900 dark:text-amber-300',
+    badgeClass: 'bg-amber-500 text-[#1B2340] font-bold',
+    ringClass: 'ring-amber-500',
+    barColor: RISK_TOKENS.moderate.hex,
+    description: '32°C to 36°C — Caution advised; drink water often and take short shade breaks',
   },
   high: {
-    color: '#f97316', // Orange
+    color: RISK_TOKENS.high.hex,
     labelEn: 'HIGH',
-    labelTa: 'அதிகம் (HIGH)',
-    bgClass: 'bg-orange-500/15 border-orange-500/40 text-orange-800 dark:text-orange-300',
-    badgeClass: 'bg-orange-500 text-white font-bold',
-    ringClass: 'ring-orange-500',
-    barColor: '#f97316',
-    description: '36°C to 41°C — Mandatory 15m rest/hr, Push & SMS alerts',
+    labelTa: 'அதிகம்',
+    bgClass: 'bg-orange-500/15 border-orange-500/40 text-orange-900 dark:text-orange-300',
+    badgeClass: 'bg-orange-600 text-white font-bold',
+    ringClass: 'ring-orange-600',
+    barColor: RISK_TOKENS.high.hex,
+    description: '36°C to 41°C — Recommended 15-minute shade rest every hour and ORS hydration',
   },
   extreme: {
-    color: '#ef4444', // Red
+    color: RISK_TOKENS.extreme.hex,
     labelEn: 'EXTREME',
-    labelTa: 'தீவிரம் (EXTREME)',
-    bgClass: 'bg-rose-500/20 border-rose-500/40 text-rose-800 dark:text-rose-200',
-    badgeClass: 'bg-rose-600 text-white animate-pulse',
-    ringClass: 'ring-rose-600',
-    barColor: '#ef4444',
-    description: 'Above 41°C — Critical emergency alert, stop heavy labor',
+    labelTa: 'தீவிரம்',
+    bgClass: 'bg-red-500/15 border-red-500/40 text-red-900 dark:text-red-200',
+    badgeClass: 'bg-red-600 text-white font-bold',
+    ringClass: 'ring-red-600',
+    barColor: RISK_TOKENS.extreme.hex,
+    description: 'Above 41°C — Extreme heat danger; pause heavy outdoor labor and seek cooling shelter',
   },
 };

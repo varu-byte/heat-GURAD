@@ -302,7 +302,7 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
 
       {/* Saved Profile Name */}
       <Card className="flex items-center gap-4">
-        <div className="h-12 w-12 rounded-2xl bg-[#1B2340] text-amber-300 flex items-center justify-center shrink-0">
+        <div className="h-12 w-12 rounded-[12px] bg-[#0B3B3C] text-[#F28F5E] flex items-center justify-center shrink-0">
           <UserIcon className="w-6 h-6" strokeWidth={1.75} />
         </div>
         <div className="min-w-0">
@@ -333,7 +333,7 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
                 type="button"
                 onClick={handleUseCurrentLocation}
                 disabled={locatingGps}
-                className="min-h-[42px] px-3.5 rounded-xl bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] border border-[var(--hg-border)] text-xs font-extrabold text-[#1B2340] dark:text-amber-300 inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] border border-[var(--hg-border)] text-xs font-extrabold text-[var(--hg-link)] inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
               >
                 <LocateFixed
                   className={`w-4 h-4 shrink-0 ${locatingGps ? 'animate-spin' : ''}`}
@@ -420,7 +420,7 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
                 aria-pressed={selectedLang === 'en'}
                 className={`min-h-[48px] rounded-lg text-sm font-extrabold transition cursor-pointer ${
                   selectedLang === 'en'
-                    ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] shadow-xs'
+                    ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] shadow-xs'
                     : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
                 }`}
               >
@@ -430,9 +430,9 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
                 type="button"
                 onClick={() => handleLanguagePick('ta')}
                 aria-pressed={selectedLang === 'ta'}
-                className={`min-h-[48px] rounded-lg text-sm font-extrabold transition cursor-pointer ${
+                className={`min-h-[48px] rounded-[8px] text-sm font-extrabold transition cursor-pointer ${
                   selectedLang === 'ta'
-                    ? 'bg-[#1B2340] text-white dark:bg-amber-400 dark:text-[#1B2340] shadow-xs'
+                    ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] shadow-xs'
                     : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
                 }`}
               >
@@ -462,7 +462,7 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="w-full min-h-[52px] px-5 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] dark:hover:bg-amber-300 text-white text-base font-extrabold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+            className="w-full min-h-[52px] px-5 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-base font-extrabold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
           >
             {saving ? (
               <>
@@ -506,7 +506,7 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
             className={`min-h-[48px] px-4 rounded-xl text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
               permission === 'granted' && heatNotifyEnabled
                 ? 'bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-[var(--hg-text)] hover:bg-[var(--hg-border)]'
-                : 'bg-[#1B2340] text-white hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340]'
+                : 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] hover:bg-[var(--hg-action-hover)]'
             }`}
           >
             {permission === 'granted' && heatNotifyEnabled ? (

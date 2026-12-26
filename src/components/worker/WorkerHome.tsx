@@ -2,11 +2,11 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Coffee,
   Droplets,
   LocateFixed,
-  Map as MapIcon,
   MapPin,
   Navigation,
   Radio,
@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Thermometer,
   TreeDeciduous,
+  TrendingUp,
   WifiOff,
 } from 'lucide-react';
 import { HourlyForecast, Language, ReliefPoint, ZoneDetail } from '../../types';
@@ -22,7 +23,9 @@ import { TRANSLATIONS } from '../../utils/translations';
 import { getHeatAdvice } from '../../utils/heatIndex';
 import { getRiskToken } from '../../theme/tokens';
 import { Card, HourlyCard, RiskBadge } from '../ui';
+import { RollingNumber } from '../ui/RollingNumber';
 import { ForecastUncertaintyPanel } from './ForecastUncertaintyPanel';
+import { SolarAlmanacArc } from './SolarAlmanacArc';
 import {
   fetchLiveWeatherData,
   getChennaiCurrentHour,
@@ -160,12 +163,13 @@ export const WorkerHome: React.FC<Props> = ({
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
   const [weatherStatus, setWeatherStatus] = useState<WeatherServiceStatus>(getWeatherStatus);
   const [isRetrying, setIsRetrying] = useState<boolean>(false);
+  const [showExtendedForecast, setShowExtendedForecast] = useState<boolean>(false);
+  const [showMoreGuidance, setShowMoreGuidance] = useState<boolean>(false);
 
   React.useEffect(() => {
     return subscribeWeatherStatus(setWeatherStatus);
   }, []);
 
-  // Reset selected hour when switching area or GPS
   React.useEffect(() => {
     setSelectedHour(null);
   }, [selectedZoneId, userCoords]);
@@ -173,6 +177,7 @@ export const WorkerHome: React.FC<Props> = ({
   const usingUserLocation = Boolean(userCoords && locationWeather);
 
   const handleRetryWeather = async () => {
+    if (isRetrying) return;
     setIsRetrying(true);
     try {
       if (usingUserLocation) {
@@ -207,11 +212,56 @@ export const WorkerHome: React.FC<Props> = ({
     return { point: closest, distanceKm: Math.round(minDist * 10) / 10 };
   }, [reliefPoints, baseLat, baseLng]);
 
+  const activeHourlyReadings: HourlyForecast[] = useMemo(() => {
+    if (usingUserLocation && locationWeather) {
+      return locationWeather.hourly
+        .filter((h) => h.hour_num >= 6 && h.hour_num <= 22)
+        .map((h) => ({
+          hour: h.hour,
+          hour_num: h.hour_num,
+          temp: h.temp,
+          humidity: h.humidity,
+          heat_index: h.heat_index,
+          predicted_heat_index: h.heat_index,
+          risk: h.risk,
+          is_safer: h.risk === 'low',
+          is_avoid:
+            h.risk === 'extreme' || (h.risk === 'high' && h.hour_num >= 11 && h.hour_num <= 16),
+        }));
+    }
+    return currentZone?.hourly_readings || [];
+  }, [usingUserLocation, locationWeather, currentZone]);
+
+  const activeSaferHours = useMemo(() => {
+    if (usingUserLocation) {
+      return activeHourlyReadings.filter((h) => h.is_safer).map((h) => h.hour);
+    }
+    return currentZone?.safer_hours || [];
+  }, [usingUserLocation, activeHourlyReadings, currentZone]);
+
+  const activeAvoidHours = useMemo(() => {
+    if (usingUserLocation) {
+      return activeHourlyReadings.filter((h) => h.is_avoid).map((h) => h.hour);
+    }
+    return currentZone?.avoid_hours || [];
+  }, [usingUserLocation, activeHourlyReadings, currentZone]);
+
+  const currentHourNum = getChennaiCurrentHour();
+  const liveRisk =
+    usingUserLocation && locationWeather
+      ? locationWeather.risk
+      : currentZone?.current_reading?.risk || 'low';
+
+  const countdown = useMemo(
+    () => buildCountdownChip(activeHourlyReadings, currentHourNum, liveRisk, lang),
+    [activeHourlyReadings, currentHourNum, liveRisk, lang]
+  );
+
   if (!currentZone) {
     return (
-      <div className="max-w-xl mx-auto px-4 sm:px-6 py-10 pb-28">
+      <div className="max-w-xl mx-auto px-4 sm:px-6 py-10 pb-32">
         <Card className="text-center space-y-4 border-amber-300 dark:border-amber-700/70">
-          <AlertTriangle className="w-8 h-8 text-amber-600 dark:text-amber-400 mx-auto" />
+          <AlertTriangle className="w-8 h-8 text-amber-600 dark:text-amber-400 mx-auto" aria-hidden="true" />
           <div className="space-y-1">
             <h2 className="text-lg font-extrabold text-[var(--hg-text)]">
               {lang === 'ta' ? 'பகுதித் தகவல்கள் கிடைக்கவில்லை' : 'No Heat Readings Available'}
@@ -225,41 +275,15 @@ export const WorkerHome: React.FC<Props> = ({
           <button
             type="button"
             onClick={handleRetryWeather}
-            className="min-h-[48px] px-5 rounded-xl bg-[#1B2340] dark:bg-amber-400 dark:text-[#1B2340] text-white text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[48px] px-5 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${isRetrying ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isRetrying ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}</span>
           </button>
         </Card>
       </div>
     );
   }
-
-  // Exact same data derivation as before (no logic/threshold change)
-  const activeHourlyReadings: HourlyForecast[] =
-    usingUserLocation && locationWeather
-      ? locationWeather.hourly
-          .filter((h) => h.hour_num >= 6 && h.hour_num <= 22)
-          .map((h) => ({
-            hour: h.hour,
-            hour_num: h.hour_num,
-            temp: h.temp,
-            humidity: h.humidity,
-            heat_index: h.heat_index,
-            predicted_heat_index: h.heat_index,
-            risk: h.risk,
-            is_safer: h.heat_index < 33,
-            is_avoid: h.heat_index > 41,
-          }))
-      : currentZone.hourly_readings;
-
-  const activeSaferHours = usingUserLocation
-    ? activeHourlyReadings.filter((h) => h.is_safer).map((h) => h.hour)
-    : currentZone.safer_hours;
-
-  const activeAvoidHours = usingUserLocation
-    ? activeHourlyReadings.filter((h) => h.is_avoid).map((h) => h.hour)
-    : currentZone.avoid_hours;
 
   const reading =
     usingUserLocation && locationWeather
@@ -275,16 +299,10 @@ export const WorkerHome: React.FC<Props> = ({
         }
       : currentZone.current_reading;
 
-  const effectiveUpdatedTimeStr =
-    usingUserLocation && locationWeatherStatus
-      ? locationWeatherStatus.updatedTimeStr
-      : weatherStatus.lastUpdatedTimeStr;
   const effectiveWeatherError =
     usingUserLocation && locationWeatherStatus
       ? locationWeatherStatus.error
       : weatherStatus.error;
-
-  const currentHourNum = getChennaiCurrentHour();
 
   const activeTimelineItem =
     selectedHour !== null
@@ -294,14 +312,15 @@ export const WorkerHome: React.FC<Props> = ({
   const displayHI = activeTimelineItem ? activeTimelineItem.heat_index : reading.heat_index;
   const displayTemp = activeTimelineItem ? activeTimelineItem.temp : reading.temp;
   const displayHum = activeTimelineItem ? activeTimelineItem.humidity : reading.humidity;
-  const displayPredHI = activeTimelineItem
+  const rawPredHI = activeTimelineItem
     ? activeTimelineItem.predicted_heat_index
-    : reading.predicted_heat_index || activeHourlyReadings[0]?.predicted_heat_index;
+    : reading.predicted_heat_index ?? activeHourlyReadings[0]?.predicted_heat_index;
+  const displayPredHI =
+    typeof rawPredHI === 'number' && Number.isFinite(rawPredHI) ? rawPredHI : displayHI;
   const displayRisk = activeTimelineItem ? activeTimelineItem.risk : reading.risk;
 
   const heroToken = getRiskToken(displayRisk);
   const advice = getHeatAdvice(displayRisk, displayHI, lang);
-  const countdown = buildCountdownChip(activeHourlyReadings, currentHourNum, reading.risk, lang);
 
   const locationTitle = usingUserLocation
     ? lang === 'ta'
@@ -316,207 +335,340 @@ export const WorkerHome: React.FC<Props> = ({
     lang === 'ta' ? '06:00 – 08:30' : 'Before 09:00'
   );
 
+  const isUrgentHeat = displayRisk === 'high' || displayRisk === 'extreme';
+  const primaryAdviceActions = advice.actions.slice(0, 2);
+  const extraAdviceActions = advice.actions.slice(2);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 pb-28 space-y-6">
+    <div
+      className="max-w-5xl mx-auto px-4 sm:px-8 py-5 sm:py-8 space-y-7 sm:space-y-9"
+      style={{ paddingBottom: 'calc(7.5rem + env(safe-area-inset-bottom))' }}
+    >
       {/* Location Fallback Notice (if GPS denied/unavailable) */}
       {locationMessage && (
         <div
           role="status"
-          className="rounded-2xl px-4 py-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 text-sm font-semibold text-[#1B2340] dark:text-amber-100 flex items-start gap-3"
+          className="rounded-[12px] px-4 py-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 text-sm font-semibold text-amber-950 dark:text-amber-100 flex items-start gap-3"
         >
           <AlertTriangle
-            className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+            className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
             strokeWidth={1.75}
+            aria-hidden="true"
           />
-          <span>{locationMessage.text}</span>
+          <span className="break-words min-w-0">{locationMessage.text}</span>
         </div>
       )}
 
-      {/* Responsive Two-Column Desktop Layout (1-column on mobile 360px+) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN (7 cols on desktop): Hero + Countdown + Hourly Strip + Day Timeline + Extended Forecast */}
-        <div className="lg:col-span-7 space-y-6 min-w-0">
-          {/* 1. Weather-Product Hero Card */}
-          <section
-            aria-label={lang === 'ta' ? 'தற்போதைய வெப்ப நிலை' : 'Current heat conditions'}
-            className={`relative overflow-hidden rounded-[20px] p-6 sm:p-8 border text-white shadow-lg transition-all duration-300 ${heroToken.heroGradient}`}
-          >
-            {/* Subtle atmospheric highlight */}
+      {/* 1. UNIFIED THERMAL DECISION SHEET + INTEGRATED FIELD ACTION BAR */}
+      <section
+        aria-label={lang === 'ta' ? 'தற்போதைய வெப்ப நிலை' : 'Current heat conditions'}
+        className="hg-card overflow-hidden"
+      >
+        {/* Top Risk Band: Risk Verdict + Actionable Countdown + Refresh (no duplicate location/Live clutter) */}
+        <div
+          className={`px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-200 ${heroToken.heroBandClass}`}
+        >
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <RiskBadge risk={displayRisk} lang={lang} onDarkHero />
+
+            {activeTimelineItem ? (
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white/95 tabular-nums">
+                <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>
+                  {lang === 'ta'
+                    ? `${activeTimelineItem.hour} முன்னறிவிப்பு`
+                    : `Previewing ${activeTimelineItem.hour}`}
+                </span>
+              </span>
+            ) : countdown ? (
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white/95 min-w-0">
+                <Clock className="w-3.5 h-3.5 shrink-0 text-white/85" strokeWidth={2} aria-hidden="true" />
+                <span className="break-words">{countdown.text}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white/95 min-w-0">
+                <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span className="truncate">{locationTitle}</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {reading.source === 'sensor' && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
+                <Radio className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
+                <span>{t.sourceSensor}</span>
+              </span>
+            )}
+
+            {usingUserLocation && userCoords && (
+              <span className="hidden lg:inline-flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1 text-[11px] font-bold text-white/90 tabular-nums">
+                <LocateFixed className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
+                {userCoords.lat.toFixed(3)}, {userCoords.lng.toFixed(3)}
+              </span>
+            )}
+
+            {activeTimelineItem && (
+              <button
+                type="button"
+                onClick={() => setSelectedHour(null)}
+                className="min-h-[40px] px-3 rounded-[8px] bg-white/20 hover:bg-white/30 text-white text-xs font-extrabold transition cursor-pointer"
+              >
+                {lang === 'ta' ? 'இப்போது' : 'Back to Now'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleRetryWeather}
+              disabled={isRetrying || weatherStatus.loading}
+              aria-label={t.retryWeather}
+              className="min-h-[40px] px-3 rounded-[8px] bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isRetrying || weatherStatus.loading ? 'animate-spin' : ''}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>{lang === 'ta' ? 'புதுப்பி' : 'Refresh'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Hero Sheet Body on Sunlit Limestone Surface */}
+        <div className="p-4 sm:p-6 space-y-4">
+          {/* Weather Refreshing / Error Notices */}
+          {(weatherStatus.loading || isRetrying) && (
             <div
-              className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-white/10 blur-3xl"
-              aria-hidden="true"
-            />
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-semibold text-[var(--hg-text)]"
+            >
+              <RefreshCw className="w-4 h-4 animate-spin shrink-0 text-[var(--hg-link)]" aria-hidden="true" />
+              <span className="break-words">{t.weatherConnecting}</span>
+            </div>
+          )}
 
-            {/* Top Row: Area Title, Risk Badge, Source, Refresh */}
-            <div className="relative flex flex-wrap items-center justify-between gap-3 mb-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <RiskBadge risk={displayRisk} lang={lang} onDarkHero />
+          {effectiveWeatherError && !weatherStatus.loading && !isRetrying && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[10px] bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 text-sm text-amber-950 dark:text-amber-100"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0 flex-1">
+                <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="break-words">{effectiveWeatherError}</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleRetryWeather}
+                disabled={isRetrying}
+                className="min-h-[44px] px-3.5 rounded-[8px] bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] text-xs font-extrabold cursor-pointer disabled:opacity-60 shrink-0"
+              >
+                {lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}
+              </button>
+            </div>
+          )}
 
-                {usingUserLocation && userCoords && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3 py-1 text-xs font-bold text-white">
-                    <LocateFixed className="w-3.5 h-3.5" strokeWidth={2} />
-                    <span className="tabular-nums">
-                      {userCoords.lat.toFixed(3)}, {userCoords.lng.toFixed(3)}
+          {/* Asymmetric Daylight Readout (Left) + Signature Sun-Arc (Right) */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+            {/* Left: Rolling Feels-Like Numeral + Inline Specs + Plain-Language Verdict */}
+            <div className="md:col-span-5 flex flex-col justify-between gap-4 min-w-0">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)] block">
+                      {t.feelsLike}
                     </span>
-                  </span>
-                )}
+                    <div className="flex items-baseline gap-1.5 mt-0.5">
+                      <RollingNumber
+                        value={displayHI}
+                        decimals={1}
+                        className="hg-hero-numeral font-extrabold text-[var(--hg-text)]"
+                      />
+                      <span className={`text-3xl sm:text-4xl font-extrabold ${heroToken.heroAccentText}`}>
+                        °C
+                      </span>
+                    </div>
+                  </div>
 
-                {reading.source === 'sensor' ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/40 px-3 py-1 text-xs font-bold">
-                    <Radio className="w-3.5 h-3.5" strokeWidth={2} />
-                    <span>{t.sourceSensor}</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-white/10 text-slate-200 border border-white/15 px-3 py-1 text-xs font-semibold">
-                    Open-Meteo · Rothfusz
-                  </span>
-                )}
+                  {/* Compact Safe Window Readout Inline */}
+                  <div className="text-left sm:text-right pb-1">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-[#15803D] dark:text-emerald-400">
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span>{lang === 'ta' ? 'பாதுகாப்பான நேரம்' : 'Safe window'}</span>
+                    </span>
+                    <p className="text-sm sm:text-base font-extrabold text-[var(--hg-text)] tabular-nums">
+                      {safeWindowSummary}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Clean Inline Atmospheric Specs (Baseline-Aligned & Tamil-Safe) */}
+                <div className="grid grid-cols-3 gap-3 py-3 border-y border-[var(--hg-border)] tabular-nums">
+                  <div className="min-w-0 overflow-hidden">
+                    <span className="flex w-full min-w-0 min-h-[18px] items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[var(--hg-text-muted)]">
+                      <Thermometer className="w-3.5 h-3.5 text-[#D95D39] shrink-0" aria-hidden="true" />
+                      <span className="truncate min-w-0">{t.actualTemp}</span>
+                    </span>
+                    <p className="text-base sm:text-lg font-extrabold text-[var(--hg-text)] mt-0.5 leading-snug">
+                      <RollingNumber value={displayTemp} decimals={1} />°C
+                    </p>
+                  </div>
+
+                  <div className="min-w-0 overflow-hidden">
+                    <span className="flex w-full min-w-0 min-h-[18px] items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[var(--hg-text-muted)]">
+                      <Droplets className="w-3.5 h-3.5 text-[#0369A1] dark:text-sky-400 shrink-0" aria-hidden="true" />
+                      <span className="truncate min-w-0">{t.humidity}</span>
+                    </span>
+                    <p className="text-base sm:text-lg font-extrabold text-[var(--hg-text)] mt-0.5 leading-snug">
+                      <RollingNumber value={displayHum} decimals={0} />%
+                    </p>
+                  </div>
+
+                  <div className="min-w-0 overflow-hidden">
+                    <span className="flex w-full min-w-0 min-h-[18px] items-center text-[11px] font-bold uppercase tracking-wide text-[var(--hg-text-muted)]">
+                      <span className="truncate min-w-0">
+                        {lang === 'ta' ? 'தெருநிலை' : 'Street Est.'}
+                      </span>
+                    </span>
+                    <p className="text-base sm:text-lg font-extrabold text-[var(--hg-text)] mt-0.5 leading-snug">
+                      <RollingNumber value={displayPredHI} decimals={1} />°C
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                {activeTimelineItem && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedHour(null)}
-                    className="min-h-[40px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer"
-                  >
-                    {lang === 'ta' ? 'இப்போது' : 'Back to Now'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleRetryWeather}
-                  disabled={isRetrying || weatherStatus.loading}
-                  aria-label={t.retryWeather}
-                  className="min-h-[44px] px-3.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={`w-4 h-4 ${isRetrying || weatherStatus.loading ? 'animate-spin' : ''}`}
-                    strokeWidth={1.75}
-                  />
-                  <span>{lang === 'ta' ? 'புதுப்பி' : 'Refresh'}</span>
-                </button>
-              </div>
+              {/* Plain-language Action Guidance */}
+              <p className="text-base font-semibold text-[var(--hg-text)] leading-relaxed">
+                {advice.advice}
+              </p>
             </div>
 
-            {/* Weather Refreshing / Error Banners */}
-            {(weatherStatus.loading || isRetrying) && (
-              <div className="mb-4 flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white/12 border border-white/20 text-sm text-white">
-                <span className="inline-flex items-center gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
-                  <span>{t.weatherConnecting}</span>
+            {/* Right: Signature Interactive 06:00–22:00 Sun-Arc & Heat Curve */}
+            <div className="md:col-span-7 min-w-0 flex flex-col justify-center">
+              <SolarAlmanacArc
+                hourly={activeHourlyReadings}
+                currentHourNum={currentHourNum}
+                selectedHour={selectedHour}
+                onSelectHour={setSelectedHour}
+                lang={lang}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Attached Calm Action Footer: One Primary Next Action + Quiet Secondary Shortcuts */}
+        <div
+          aria-label={lang === 'ta' ? 'உடனடி கள நடவடிக்கைகள்' : 'Immediate field actions'}
+          className="px-4 sm:px-6 py-4 bg-[var(--hg-surface-muted)]/75 border-t border-[var(--hg-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+        >
+          {/* Single Clear Primary Next Action (adapts to heat urgency) */}
+          {isUrgentHeat ? (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('alerts')}
+              className="w-full sm:w-auto sm:min-w-[270px] min-h-[52px] px-5 py-2.5 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white flex items-center justify-between gap-4 transition active:scale-[0.99] cursor-pointer shadow-xs"
+            >
+              <span className="inline-flex items-center gap-2.5 min-w-0">
+                <Coffee className="w-4 h-4 shrink-0 text-white" strokeWidth={2.2} aria-hidden="true" />
+                <span className="text-sm font-extrabold text-left leading-tight">
+                  {lang === 'ta' ? '15 நிமிட நிழல் ஓய்வு எடுக்கவும்' : 'Take a 15-Min Shade Break'}
                 </span>
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-black/20 text-xs font-extrabold text-white tabular-nums whitespace-nowrap shrink-0">
+                {todayBreakCount} {lang === 'ta' ? 'இன்று' : 'today'}
+              </span>
+            </button>
+          ) : nearestWaterPoint ? (
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${nearestWaterPoint.point.lat},${nearestWaterPoint.point.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto sm:max-w-[380px] min-h-[52px] px-4 py-2.5 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white flex items-center justify-between gap-3 transition active:scale-[0.99] shadow-xs"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Navigation className="w-4 h-4 text-white shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/85 block leading-none">
+                    {lang === 'ta' ? 'அருகிலுள்ள குடிநீர் வழி' : 'Nearest water · Directions'}
+                  </span>
+                  <span className="text-sm font-extrabold text-white block truncate mt-0.5">
+                    {lang === 'ta' ? nearestWaterPoint.point.name_ta : nearestWaterPoint.point.name}
+                  </span>
+                </div>
               </div>
+              <span className="px-2.5 py-1 rounded-full bg-black/20 text-xs font-extrabold text-white tabular-nums whitespace-nowrap shrink-0">
+                {nearestWaterPoint.distanceKm} km →
+              </span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('nearby')}
+              className="w-full sm:w-auto min-h-[52px] px-5 py-2.5 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer shadow-xs"
+            >
+              <MapPin className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+              <span>
+                {t.tabNearby} ({currentZone.relief_points_count})
+              </span>
+            </button>
+          )}
+
+          {/* Quiet Secondary Links (never competing with the primary CTA) */}
+          <div className="flex flex-wrap items-center gap-2">
+            {isUrgentHeat && nearestWaterPoint ? (
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${nearestWaterPoint.point.lat},${nearestWaterPoint.point.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-3.5 rounded-[10px] bg-[var(--hg-surface)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] border border-[var(--hg-border)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition"
+              >
+                <Navigation className="w-3.5 h-3.5 text-[var(--hg-link)] shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span className="tabular-nums">
+                  {lang === 'ta' ? `குடிநீர் (${nearestWaterPoint.distanceKm} km)` : `Water (${nearestWaterPoint.distanceKm} km)`}
+                </span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigateTab('alerts')}
+                className="min-h-[44px] px-3.5 rounded-[10px] bg-[var(--hg-surface)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] border border-[var(--hg-border)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <Coffee className="w-3.5 h-3.5 text-[#D95D39] dark:text-[#F28F5E] shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span className="tabular-nums">
+                  {lang === 'ta' ? `ஓய்வு (${todayBreakCount})` : `Log Break (${todayBreakCount})`}
+                </span>
+              </button>
             )}
 
-            {effectiveWeatherError && !weatherStatus.loading && !isRetrying && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/20 border border-amber-300/40 text-sm text-amber-100">
-                <span className="inline-flex items-center gap-2 min-w-0">
-                  <WifiOff className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{effectiveWeatherError}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleRetryWeather}
-                  className="min-h-[38px] px-3 rounded-lg bg-amber-400 text-[#1B2340] text-xs font-extrabold cursor-pointer"
-                >
-                  {lang === 'ta' ? 'மீண்டும் முயற்சி' : 'Retry'}
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => onNavigateTab('coolroute')}
+              className="min-h-[44px] px-3.5 rounded-[10px] bg-[var(--hg-surface)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] border border-[var(--hg-border)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <Route className="w-3.5 h-3.5 text-[var(--hg-link)] shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>{t.tabCoolRoute}</span>
+            </button>
 
-            {/* Main Weather Hero Grid: Huge Feels-Like on left, Air Temp & Humidity beside it */}
-            <div className="relative grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-              <div className="sm:col-span-7 space-y-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white/85">
-                  <MapPin className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{locationTitle}</span>
-                  <span className="text-white/50">·</span>
-                  <span className="tabular-nums">
-                    {activeTimelineItem
-                      ? `${activeTimelineItem.hour}`
-                      : effectiveUpdatedTimeStr || (lang === 'ta' ? 'இப்போது' : 'Now')}
-                  </span>
-                </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('nearby')}
+              className="min-h-[44px] px-3.5 rounded-[10px] bg-[var(--hg-surface)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] border border-[var(--hg-border)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[var(--hg-link)] shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span className="tabular-nums">
+                {lang === 'ta' ? `நிழல் (${currentZone.relief_points_count})` : `Spots (${currentZone.relief_points_count})`}
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
 
-                <div>
-                  <span className={`text-sm font-bold uppercase tracking-wider block ${heroToken.heroAccentText}`}>
-                    {t.feelsLike}
-                  </span>
-                  <div className="flex items-baseline gap-1.5 mt-1">
-                    <span className="hg-hero-numeral font-extrabold text-white">
-                      {displayHI}
-                    </span>
-                    <span className={`text-3xl sm:text-4xl font-bold ${heroToken.heroAccentText}`}>
-                      °C
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Air Temp & Humidity Directly Beside It */}
-              <div className="sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 gap-2.5 sm:gap-3">
-                <div className="rounded-2xl bg-black/25 border border-white/15 backdrop-blur-xs p-3 sm:p-3.5 flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl bg-white/12 flex items-center justify-center shrink-0">
-                    <Thermometer className="w-4 h-4 sm:w-5 sm:h-5 text-amber-200" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[11px] sm:text-xs font-semibold text-white/80 block leading-tight break-words">
-                      {t.actualTemp}
-                    </span>
-                    <span className="text-lg sm:text-xl font-extrabold text-white tabular-nums block mt-0.5">
-                      {displayTemp}°C
-                    </span>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-black/25 border border-white/15 backdrop-blur-xs p-3 sm:p-3.5 flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl bg-white/12 flex items-center justify-center shrink-0">
-                    <Droplets className="w-4 h-4 sm:w-5 sm:h-5 text-sky-200" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[11px] sm:text-xs font-semibold text-white/80 block leading-tight break-words">
-                      {t.humidity}
-                    </span>
-                    <span className="text-lg sm:text-xl font-extrabold text-white tabular-nums block mt-0.5">
-                      {displayHum}%
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Plain One-Line Advice */}
-            <p className="relative mt-5 pt-4 border-t border-white/15 text-base font-medium text-white/95 leading-relaxed">
-              {advice.advice}
-            </p>
-
-            {/* Countdown Chip + Street-level Microclimate Readout */}
-            <div className="relative mt-4 flex flex-wrap items-center justify-between gap-3">
-              {countdown && (
-                <div
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold border ${
-                    countdown.tone === 'danger'
-                      ? 'bg-red-500/25 border-red-300/50 text-white'
-                      : countdown.tone === 'warn'
-                        ? 'bg-amber-400/25 border-amber-300/50 text-amber-50'
-                        : 'bg-emerald-500/25 border-emerald-300/50 text-emerald-50'
-                  }`}
-                >
-                  <Clock className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                  <span>{countdown.text}</span>
-                </div>
-              )}
-
-              <div className="text-xs font-semibold text-white/80 tabular-nums">
-                {t.predictedVsMeasured}:{' '}
-                <strong className="text-white">{displayPredHI}°C</strong> vs{' '}
-                <strong className="text-white">{displayHI}°C</strong>
-              </div>
-            </div>
-          </section>
-
-          {/* 2. Hourly Strip (06:00 - 22:00) */}
+      {/* 2. BALANCED 2-COLUMN WORKDAY SCHEDULE & ESSENTIAL GUIDANCE */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+        {/* LEFT (7 cols): Hourly Strip + Extended Forecast */}
+        <div className="lg:col-span-7 space-y-5 sm:space-y-6 min-w-0">
+          {/* Workday Hourly Strip (06:00 - 22:00) */}
           <Card as="section" aria-label={t.dayRiskTimeline}>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
@@ -530,24 +682,32 @@ export const WorkerHome: React.FC<Props> = ({
               </span>
             </div>
 
-            <div className="flex items-stretch gap-2.5 overflow-x-auto pb-2 scrollbar-thin">
-              {activeHourlyReadings.map((hr) => (
-                <HourlyCard
-                  key={hr.hour}
-                  item={hr}
-                  isCurrent={hr.hour_num === currentHourNum}
-                  isSelected={selectedHour === hr.hour_num}
-                  lang={lang}
-                  onSelect={() => setSelectedHour(selectedHour === hr.hour_num ? null : hr.hour_num)}
-                />
-              ))}
+            <div className="flex items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory overscroll-x-contain pb-2 scrollbar-thin">
+              {activeHourlyReadings.length > 0 ? (
+                activeHourlyReadings.map((hr) => (
+                  <HourlyCard
+                    key={hr.hour}
+                    item={hr}
+                    isCurrent={hr.hour_num === currentHourNum}
+                    isSelected={selectedHour === hr.hour_num}
+                    lang={lang}
+                    onSelect={() => setSelectedHour(selectedHour === hr.hour_num ? null : hr.hour_num)}
+                  />
+                ))
+              ) : (
+                <div className="w-full rounded-[12px] p-4 bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm text-[var(--hg-text-secondary)]">
+                  {lang === 'ta'
+                    ? 'மணிநேர வெப்பத் தகவல்கள் தற்போது கிடைக்கவில்லை.'
+                    : 'Hourly readings are currently unavailable for this area.'}
+                </div>
+              )}
             </div>
 
-            {/* Safer Hours & Avoid-Work Hours Chips on Day Timeline */}
+            {/* Safer Hours & Avoid-Work Hours Chips */}
             <div className="mt-5 pt-4 border-t border-[var(--hg-border)] grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-2xl p-4 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2.5">
+              <div className="rounded-[12px] p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
                 <div className="flex items-center gap-2 text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={2} />
+                  <ShieldCheck className="w-4 h-4 text-[#15803D] dark:text-emerald-400 shrink-0" strokeWidth={2} aria-hidden="true" />
                   <span>{t.saferHours}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -555,7 +715,7 @@ export const WorkerHome: React.FC<Props> = ({
                     activeSaferHours.map((sh) => (
                       <span
                         key={sh}
-                        className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold tabular-nums"
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#15803D] text-white text-xs font-bold tabular-nums"
                       >
                         {sh}
                       </span>
@@ -568,9 +728,9 @@ export const WorkerHome: React.FC<Props> = ({
                 </div>
               </div>
 
-              <div className="rounded-2xl p-4 bg-red-50/80 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 space-y-2.5">
+              <div className="rounded-[12px] p-3.5 bg-red-50/80 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 space-y-2">
                 <div className="flex items-center gap-2 text-sm font-extrabold text-red-900 dark:text-red-200">
-                  <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" strokeWidth={2} />
+                  <AlertTriangle className="w-4 h-4 text-[#B91C1C] dark:text-red-400 shrink-0" strokeWidth={2} aria-hidden="true" />
                   <span>{t.avoidHours}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -578,7 +738,7 @@ export const WorkerHome: React.FC<Props> = ({
                     activeAvoidHours.map((ah) => (
                       <span
                         key={ah}
-                        className="inline-flex items-center px-2.5 py-1 rounded-full bg-red-600 text-white text-xs font-bold tabular-nums"
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#B91C1C] text-white text-xs font-bold tabular-nums"
                       >
                         {ah}
                       </span>
@@ -593,213 +753,142 @@ export const WorkerHome: React.FC<Props> = ({
             </div>
           </Card>
 
-          {/* 3. Extended 24h / 48h / 72h Forecast Panel */}
-          <ForecastUncertaintyPanel
-            lat={baseLat}
-            lng={baseLng}
-            locationLabel={locationTitle}
-            lang={lang}
-          />
+          {/* Progressive Disclosure: Extended 24h / 48h / 72h Forecast */}
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowExtendedForecast((v) => !v)}
+              aria-expanded={showExtendedForecast}
+              className="w-full min-h-[56px] px-5 py-3.5 hg-card hover:border-[var(--hg-border-strong)] flex items-center justify-between gap-4 text-left transition cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-9 w-9 rounded-[10px] bg-[var(--hg-surface-muted)] text-[var(--hg-link)] flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-sm font-extrabold text-[var(--hg-text)] block">
+                    {lang === 'ta' ? '24–72 மணிநேர நீட்டிக்கப்பட்ட முன்னறிவிப்பு' : 'Extended 24–72h Heat Forecast'}
+                  </span>
+                  <span className="text-xs text-[var(--hg-text-muted)] block truncate">
+                    {lang === 'ta'
+                      ? 'நாளைய உச்ச வெப்பம் & மாதிரி வரம்பைக் காண்க'
+                      : 'View multi-day heat trend and forecast range'}
+                  </span>
+                </div>
+              </div>
+              <ChevronDown
+                className={`w-5 h-5 text-[var(--hg-text-muted)] shrink-0 transition-transform duration-200 ${
+                  showExtendedForecast ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showExtendedForecast && (
+              <ForecastUncertaintyPanel
+                lat={baseLat}
+                lng={baseLng}
+                locationLabel={locationTitle}
+                lang={lang}
+              />
+            )}
+          </div>
         </div>
 
-        {/* RIGHT COLUMN (5 cols on desktop): 2-Column Detail Tiles + Live Map Shortcut + Protective Advice */}
-        <div className="lg:col-span-5 space-y-6 min-w-0">
-          {/* 4. Detail Tiles in a 2-Column Grid */}
-          <section aria-label={lang === 'ta' ? 'விவர அட்டைகள்' : 'Weather details'}>
-            <div className="grid grid-cols-2 gap-4">
-              {/* Tile 1: Humidity */}
-              <Card padding="sm" className="space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--hg-text-muted)]">
-                  <Droplets className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" strokeWidth={1.75} />
-                  <span>{t.humidity}</span>
-                </div>
-                <p className="text-2xl font-extrabold text-[var(--hg-text)] tabular-nums">
-                  {displayHum}%
-                </p>
-                <p className="text-xs text-[var(--hg-text-muted)]">
-                  {displayHum >= 70
-                    ? lang === 'ta'
-                      ? 'அதிக ஈரப்பதம் — வியர்வை ஆவியாகாது'
-                      : 'High moisture slows cooling'
-                    : lang === 'ta'
-                      ? 'சாதாரண கடலோர ஈரப்பதம்'
-                      : 'Coastal humidity level'}
-                </p>
-              </Card>
-
-              {/* Tile 2: Air Temperature */}
-              <Card padding="sm" className="space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--hg-text-muted)]">
-                  <Thermometer className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" strokeWidth={1.75} />
-                  <span>{t.actualTemp}</span>
-                </div>
-                <p className="text-2xl font-extrabold text-[var(--hg-text)] tabular-nums">
-                  {displayTemp}°C
-                </p>
-                <p className="text-xs text-[var(--hg-text-muted)] tabular-nums">
-                  {lang === 'ta'
-                    ? `உணரப்படும் வெப்பம் +${Math.max(0, displayHI - displayTemp).toFixed(1)}°C`
-                    : `Feels +${Math.max(0, displayHI - displayTemp).toFixed(1)}°C warmer`}
-                </p>
-              </Card>
-
-              {/* Tile 3: Safe Work Window */}
-              <Card padding="sm" className="space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--hg-text-muted)]">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.75} />
-                  <span>{lang === 'ta' ? 'பாதுகாப்பான நேரம்' : 'Safe window'}</span>
-                </div>
-                <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-snug">
-                  {safeWindowSummary}
-                </p>
-                <p className="text-xs text-[var(--hg-text-muted)]">
-                  {activeSaferHours.length > 0
-                    ? lang === 'ta'
-                      ? `${activeSaferHours.length} மணிநேரம் பாதுகாப்பானது`
-                      : `${activeSaferHours.length} safer hours today`
-                    : lang === 'ta'
-                      ? 'வெயில் நேரத்தைத் தவிர்க்கவும்'
-                      : 'Plan heavy work early'}
-                </p>
-              </Card>
-
-              {/* Tile 4: Nearest Water Point */}
-              <Card padding="sm" className="space-y-2 flex flex-col justify-between">
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--hg-text-muted)]">
-                    <MapPin className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" strokeWidth={1.75} />
-                    <span>{lang === 'ta' ? 'அருகிலுள்ள நீர்' : 'Nearest water'}</span>
-                  </div>
-                  {nearestWaterPoint ? (
-                    <>
-                      <p className="text-sm font-extrabold text-[var(--hg-text)] leading-snug line-clamp-2">
-                        {lang === 'ta'
-                          ? nearestWaterPoint.point.name_ta
-                          : nearestWaterPoint.point.name}
-                      </p>
-                      <p className="text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
-                        {nearestWaterPoint.distanceKm} km {t.distanceAway}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-sm font-semibold text-[var(--hg-text-muted)]">
-                      {lang === 'ta' ? 'தகவல் இல்லை' : 'See Nearby tab'}
-                    </p>
-                  )}
-                </div>
-                {nearestWaterPoint && (
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${nearestWaterPoint.point.lat},${nearestWaterPoint.point.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1B2340] dark:text-amber-300 hover:underline pt-1"
-                  >
-                    <Navigation className="w-3.5 h-3.5" strokeWidth={2} />
-                    <span>{lang === 'ta' ? 'வழி காட்டுக' : 'Directions'}</span>
-                  </a>
-                )}
-              </Card>
-
-              {/* Tile 5: Breaks Taken Today */}
-              <Card padding="sm" className="space-y-2 flex flex-col justify-between">
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--hg-text-muted)]">
-                    <Coffee className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" strokeWidth={1.75} />
-                    <span>{lang === 'ta' ? 'இன்றைய ஓய்வுகள்' : 'Breaks today'}</span>
-                  </div>
-                  <p className="text-2xl font-extrabold text-[var(--hg-text)] tabular-nums">
-                    {todayBreakCount}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('alerts')}
-                  className="text-left text-xs font-extrabold text-[#1B2340] dark:text-amber-300 hover:underline cursor-pointer"
-                >
-                  {lang === 'ta' ? '15 நிமிட ஓய்வு பதிவு செய் →' : 'Log a 15m break →'}
-                </button>
-              </Card>
-
-              {/* Tile 6: Tree Cover & Urban Heat */}
-              <Card padding="sm" className="space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--hg-text-muted)]">
-                  <TreeDeciduous className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.75} />
-                  <span>{t.urbanCanopy}</span>
-                </div>
-                <p className="text-2xl font-extrabold text-[var(--hg-text)] tabular-nums">
-                  {currentZone.tree_cover_pct}%
-                </p>
-                <p className="text-xs text-[var(--hg-text-muted)] tabular-nums">
-                  {t.builtUpArea}: {currentZone.built_up_pct}%
-                </p>
-              </Card>
-            </div>
-          </section>
-
-          {/* 5. Protective Guidance & Quick Navigation Actions */}
+        {/* RIGHT (5 cols): Essential Protective Guidance + Expandable Area Details */}
+        <div className="lg:col-span-5 min-w-0">
           <Card as="section" aria-label={t.safetyGuidance} className="space-y-4">
             <div className="flex items-start gap-3">
-              <div className="h-11 w-11 rounded-2xl bg-[var(--hg-surface-muted)] text-[#1B2340] dark:text-amber-300 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
+              <div className="h-10 w-10 rounded-[10px] bg-[var(--hg-surface-muted)] text-[var(--hg-link)] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-extrabold text-[var(--hg-text)] leading-snug">
                   {advice.title}
                 </h2>
-                <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">{t.safetyGuidance}</p>
+                <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">{t.recommendedActions}</p>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)]">
-                {t.recommendedActions}
-              </h3>
-              <ul className="space-y-2">
-                {advice.actions.map((act, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--hg-surface-muted)] text-sm text-[var(--hg-text)] leading-relaxed"
-                  >
-                    <CheckCircle2
-                      className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-1"
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
-                    <span>{act}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul className="divide-y divide-[var(--hg-border)]">
+              {primaryAdviceActions.map((act, idx) => (
+                <li
+                  key={idx}
+                  className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0 text-sm text-[var(--hg-text)] leading-relaxed"
+                >
+                  <CheckCircle2
+                    className="w-4 h-4 text-[#15803D] dark:text-emerald-400 shrink-0 mt-1"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>{act}</span>
+                </li>
+              ))}
+            </ul>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-[var(--hg-border)]">
+            {/* Progressive Disclosure: Extra Guidance Items & Ward Shade Context */}
+            <div className="pt-2 border-t border-[var(--hg-border)] space-y-3">
               <button
                 type="button"
-                onClick={() => onNavigateTab('map')}
-                className="min-h-[48px] px-4 rounded-xl bg-[#1B2340] hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340] dark:hover:bg-amber-300 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={() => setShowMoreGuidance((v) => !v)}
+                aria-expanded={showMoreGuidance}
+                className="w-full min-h-[44px] px-2 -mx-2 rounded-[8px] hover:bg-[var(--hg-surface-muted)] flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--hg-link)] transition cursor-pointer"
               >
-                <MapIcon className="w-4 h-4 shrink-0" strokeWidth={2} />
-                <span>{t.tabMap}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateTab('coolroute')}
-                className="min-h-[48px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <Route className="w-4 h-4 shrink-0" strokeWidth={2} />
-                <span>{t.tabCoolRoute}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateTab('nearby')}
-                className="min-h-[48px] px-4 rounded-xl bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] text-[var(--hg-text)] border border-[var(--hg-border)] text-sm font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer sm:col-span-2"
-              >
-                <MapPin className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                 <span>
-                  {t.tabNearby} ({currentZone.relief_points_count})
+                  {showMoreGuidance
+                    ? lang === 'ta'
+                      ? 'விவரங்களைச் சுருக்கு'
+                      : 'Hide extra checklist & area shade details'
+                    : lang === 'ta'
+                      ? 'மேலும் பாதுகாப்பு குறிப்புகள் & பகுதி நிழல்'
+                      : 'More safety tips & area shade details'}
                 </span>
+                <ChevronDown
+                  className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                    showMoreGuidance ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
+
+              {showMoreGuidance && (
+                <div className="space-y-3 pt-1">
+                  {extraAdviceActions.length > 0 && (
+                    <ul className="divide-y divide-[var(--hg-border)]">
+                      {extraAdviceActions.map((act, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0 text-sm text-[var(--hg-text-secondary)] leading-relaxed"
+                        >
+                          <CheckCircle2
+                            className="w-4 h-4 text-[#15803D] dark:text-emerald-400 shrink-0 mt-1"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                          <span>{act}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <div className="p-3 rounded-[10px] bg-[var(--hg-surface-muted)] flex items-center justify-between gap-4 tabular-nums">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <TreeDeciduous className="w-4 h-4 text-[#15803D] dark:text-emerald-400 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--hg-text-muted)] block">
+                          {t.urbanCanopy}
+                        </span>
+                        <span className="text-sm font-extrabold text-[var(--hg-text)]">
+                          {currentZone.tree_cover_pct}% · {t.builtUpArea}: {currentZone.built_up_pct}%
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-xs font-semibold text-[var(--hg-text-muted)] shrink-0">
+                      {lang === 'ta' ? `வார்டு ${currentZone.ward_no}` : `Ward ${currentZone.ward_no}`}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </Card>
         </div>
