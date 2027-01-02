@@ -34,6 +34,7 @@ import {
   WeatherServiceStatus,
 } from '../../services/weather';
 import { calculateDistanceKmExact, PointWeatherReading } from '../../services/location';
+import { LiveSensorData } from '../../hooks/useLiveSensor';
 
 interface Props {
   zones: ZoneDetail[];
@@ -55,6 +56,8 @@ interface Props {
   onNavigateTab: (tab: 'map' | 'coolroute' | 'nearby' | 'alerts') => void;
   reliefPoints?: ReliefPoint[];
   todayBreakCount?: number;
+  useEsp32?: boolean;
+  liveSensor?: LiveSensorData;
 }
 
 function getChennaiMinutesPastHour(): number {
@@ -158,6 +161,8 @@ export const WorkerHome: React.FC<Props> = ({
   onNavigateTab,
   reliefPoints = [],
   todayBreakCount = 0,
+  useEsp32 = false,
+  liveSensor,
 }) => {
   const t = TRANSLATIONS[lang];
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
@@ -175,6 +180,14 @@ export const WorkerHome: React.FC<Props> = ({
   }, [selectedZoneId, userCoords]);
 
   const usingUserLocation = Boolean(userCoords && locationWeather);
+  const usingEsp32 = Boolean(
+    useEsp32 &&
+      liveSensor?.isLive &&
+      liveSensor.temperature !== null &&
+      liveSensor.humidity !== null &&
+      liveSensor.heatIndex !== null &&
+      liveSensor.riskLevel !== null
+  );
 
   const handleRetryWeather = async () => {
     if (isRetrying) return;
@@ -247,8 +260,9 @@ export const WorkerHome: React.FC<Props> = ({
   }, [usingUserLocation, activeHourlyReadings, currentZone]);
 
   const currentHourNum = getChennaiCurrentHour();
-  const liveRisk =
-    usingUserLocation && locationWeather
+  const liveRisk = usingEsp32
+    ? liveSensor!.riskLevel!
+    : usingUserLocation && locationWeather
       ? locationWeather.risk
       : currentZone?.current_reading?.risk || 'low';
 
@@ -285,8 +299,20 @@ export const WorkerHome: React.FC<Props> = ({
     );
   }
 
-  const reading =
-    usingUserLocation && locationWeather
+  const reading = usingEsp32
+    ? {
+        ...currentZone.current_reading,
+        temp: liveSensor!.temperature!,
+        humidity: liveSensor!.humidity!,
+        heat_index: liveSensor!.heatIndex!,
+        predicted_heat_index: liveSensor!.heatIndex!,
+        risk: liveSensor!.riskLevel!,
+        time: liveSensor!.updatedAt
+          ? liveSensor!.updatedAt.toISOString()
+          : currentZone.current_reading.time,
+        source: 'sensor' as const,
+      }
+    : usingUserLocation && locationWeather
       ? {
           ...currentZone.current_reading,
           temp: locationWeather.temp,

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bell,
+  BellRing,
   Compass,
   Eye,
   HardHat,
@@ -21,6 +22,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Language, ZoneDetail } from '../types';
+import { TelemetrySource } from '../hooks/useLiveSensor';
 import { WorkerTab } from './worker/BottomNav';
 import { TRANSLATIONS } from '../utils/translations';
 import { PWAInstallButton } from './common/PWAInstallButton';
@@ -60,6 +62,12 @@ interface HeaderProps {
   activeWorkerTab?: WorkerTab;
   onSelectWorkerTab?: (tab: WorkerTab) => void;
   alertsCount?: number;
+  telemetrySource?: TelemetrySource;
+  onSelectTelemetrySource?: (source: TelemetrySource) => void;
+  esp32IsLive?: boolean;
+  esp32UpdatedTimeStr?: string;
+  notificationPermission?: NotificationPermission | 'unsupported';
+  onEnableAlerts?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -88,6 +96,12 @@ export const Header: React.FC<HeaderProps> = ({
   activeWorkerTab = 'home',
   onSelectWorkerTab,
   alertsCount = 0,
+  telemetrySource = 'open-meteo',
+  onSelectTelemetrySource,
+  esp32IsLive = false,
+  esp32UpdatedTimeStr = '',
+  notificationPermission = 'unsupported',
+  onEnableAlerts,
 }) => {
   const t = TRANSLATIONS[lang];
   const desktopTabs: Array<{
@@ -137,16 +151,27 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [prefsOpen]);
 
-  const effectiveIsLive = isOnline && (userCoords && locationWeatherStatus
-    ? locationWeatherStatus.isLive
-    : weatherStatus.isLive);
+  const usingEsp32Live = telemetrySource === 'esp32' && esp32IsLive;
 
-  const effectiveUpdatedStr =
-    userCoords && locationWeatherStatus?.updatedTimeStr
+  const effectiveIsLive =
+    isOnline &&
+    (usingEsp32Live ||
+      (userCoords && locationWeatherStatus
+        ? locationWeatherStatus.isLive
+        : weatherStatus.isLive));
+
+  const effectiveUpdatedStr = usingEsp32Live
+    ? esp32UpdatedTimeStr
+    : userCoords && locationWeatherStatus?.updatedTimeStr
       ? locationWeatherStatus.updatedTimeStr
       : weatherStatus.lastUpdatedTimeStr || fallbackUpdatedTimeStr;
 
   const usingUserLocation = Boolean(userCoords);
+  const showEnableAlertsBtn = Boolean(
+    onEnableAlerts &&
+      notificationPermission !== 'granted' &&
+      notificationPermission !== 'unsupported'
+  );
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#0B3B3C] text-white border-b border-white/10 shadow-xs pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
@@ -184,7 +209,15 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
                   <span className="tabular-nums">
                     {effectiveIsLive
-                      ? `${lang === 'ta' ? 'நேரலை' : 'Live'}${effectiveUpdatedStr ? ` · ${effectiveUpdatedStr}` : ''}`
+                      ? `${
+                          usingEsp32Live
+                            ? lang === 'ta'
+                              ? 'ESP32 நேரலை'
+                              : 'ESP32 Live'
+                            : lang === 'ta'
+                              ? 'நேரலை'
+                              : 'Live'
+                        }${effectiveUpdatedStr ? ` · ${effectiveUpdatedStr}` : ''}`
                       : lang === 'ta'
                         ? 'ஆஃப்லைன்'
                         : 'Offline'}
@@ -375,46 +408,142 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Worker Context Bar: Single-Row Area Selector + Use My Location (+ Desktop Nav Tabs on lg+) */}
         {!isAuthority && (
           <div className="space-y-2">
-            {onSelectWorkerTab && (
-              <nav
-                aria-label={lang === 'ta' ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
-                className="hidden lg:flex items-center gap-1.5 pt-2 border-t border-white/10"
+            {(onSelectWorkerTab || onSelectTelemetrySource) && (
+              <div
+                className={`${
+                  hideLocationBar ? 'hidden lg:flex' : 'flex'
+                } flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10`}
               >
-                {desktopTabs.map((tab) => {
-                  const isActive = !showSettings && activeWorkerTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => onSelectWorkerTab(tab.id)}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`relative min-h-[44px] px-4 rounded-[10px] text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-                        isActive
-                          ? 'text-[#0B3B3C]'
-                          : 'text-teal-100/90 hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="hg-desktop-nav-pill"
-                          transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                          className="absolute inset-0 rounded-[10px] bg-white shadow-xs"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="relative z-10 inline-flex items-center gap-2">
-                        {tab.icon}
-                        <span>{tab.label}</span>
-                        {tab.badge && tab.badge > 0 ? (
-                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B91C1C] px-1.5 text-[11px] font-extrabold text-white">
-                            {tab.badge}
+                {onSelectWorkerTab && (
+                  <nav
+                    aria-label={lang === 'ta' ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
+                    className="hidden lg:flex items-center gap-1.5"
+                  >
+                    {desktopTabs.map((tab) => {
+                      const isActive = !showSettings && activeWorkerTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => onSelectWorkerTab(tab.id)}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`relative min-h-[44px] px-4 rounded-[10px] text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                            isActive
+                              ? 'text-[#0B3B3C]'
+                              : 'text-teal-100/90 hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          {isActive && (
+                            <motion.span
+                              layoutId="hg-desktop-nav-pill"
+                              transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                              className="absolute inset-0 rounded-[10px] bg-white shadow-xs"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="relative z-10 inline-flex items-center gap-2">
+                            {tab.icon}
+                            <span>{tab.label}</span>
+                            {tab.badge && tab.badge > 0 ? (
+                              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B91C1C] px-1.5 text-[11px] font-extrabold text-white">
+                                {tab.badge}
+                              </span>
+                            ) : null}
                           </span>
-                        ) : null}
-                      </span>
-                    </button>
-                  );
-                })}
-              </nav>
+                        </button>
+                      );
+                    })}
+                  </nav>
+                )}
+
+                {/* Compact ESP32 | Open-Meteo Telemetry Toggle + 1-tap Enable Alerts */}
+                {!showSettings && onSelectTelemetrySource && (
+                  <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto ml-auto">
+                    <div className="inline-flex items-center gap-2">
+                      <div
+                        role="group"
+                        aria-label={lang === 'ta' ? 'தரவு மூலம்' : 'Telemetry source'}
+                        className="inline-flex items-center rounded-[10px] bg-white/10 p-0.5 border border-white/15"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSelectTelemetrySource('esp32')}
+                          aria-pressed={telemetrySource === 'esp32'}
+                          className={`min-h-[34px] px-2.5 rounded-[8px] text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                            telemetrySource === 'esp32'
+                              ? 'bg-white text-[#0B3B3C] shadow-xs'
+                              : 'text-teal-100 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full shrink-0 ${
+                              esp32IsLive
+                                ? telemetrySource === 'esp32'
+                                  ? 'bg-[#15803D]'
+                                  : 'bg-emerald-400'
+                                : telemetrySource === 'esp32'
+                                  ? 'bg-amber-600'
+                                  : 'bg-amber-300/80'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>ESP32</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSelectTelemetrySource('open-meteo')}
+                          aria-pressed={telemetrySource === 'open-meteo'}
+                          className={`min-h-[34px] px-2.5 rounded-[8px] text-xs font-bold inline-flex items-center transition cursor-pointer whitespace-nowrap ${
+                            telemetrySource === 'open-meteo'
+                              ? 'bg-white text-[#0B3B3C] shadow-xs'
+                              : 'text-teal-100 hover:text-white'
+                          }`}
+                        >
+                          <span>Open-Meteo</span>
+                        </button>
+                      </div>
+
+                      {telemetrySource === 'esp32' && !esp32IsLive && (
+                        <span className="text-[11px] font-semibold text-amber-200/95 whitespace-nowrap">
+                          {lang === 'ta' ? 'ஆஃப்லைன் · Open-Meteo' : 'Offline · Open-Meteo'}
+                        </span>
+                      )}
+                    </div>
+
+                    {showEnableAlertsBtn && (
+                      <button
+                        type="button"
+                        onClick={onEnableAlerts}
+                        title={
+                          notificationPermission === 'denied'
+                            ? lang === 'ta'
+                              ? 'உலாவி அமைப்புகளில் அறிவிப்புகளை அனுமதிக்கவும்'
+                              : 'Enable notifications in browser settings'
+                            : lang === 'ta'
+                              ? 'வெப்ப உயர்வு அறிவிப்புகளை இயக்கு'
+                              : 'Enable heat-rise push notifications'
+                        }
+                        className={`min-h-[36px] px-2.5 rounded-[9px] text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                          notificationPermission === 'denied'
+                            ? 'bg-white/10 text-amber-200 border border-amber-300/35 hover:bg-white/15'
+                            : 'bg-[#D95D39] hover:bg-[#B84726] text-white shadow-xs'
+                        }`}
+                      >
+                        <BellRing className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                        <span>
+                          {notificationPermission === 'denied'
+                            ? lang === 'ta'
+                              ? 'அறிவிப்பு முடக்கம்'
+                              : 'Alerts Blocked'
+                            : lang === 'ta'
+                              ? 'அறிவிப்பு இயக்கு'
+                              : 'Enable Alerts'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
 
             {!hideLocationBar && zones.length > 0 && onSelectZone && onAutoDetectLocation && (

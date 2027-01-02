@@ -43,10 +43,13 @@ import {
   UserProfileDoc,
 } from './firebase';
 import {
+  getBrowserNotificationPermission,
+  requestHeatNotificationPermission,
   sendHeatRiseNotification,
   shouldNotifyHeatRise,
 } from './utils/heatNotifications';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
+import { TemperatureRiseToast } from './components/common/TemperatureRiseToast';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { RiskBadge } from './components/ui';
 import { getRiskToken } from './theme/tokens';
@@ -66,6 +69,8 @@ import {
   LocationError,
 } from './services/location';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { TelemetrySource, useLiveSensor } from './hooks/useLiveSensor';
+import { useTemperatureRiseAlert } from './hooks/useTemperatureRiseAlert';
 import { AlertTriangle, RefreshCw, X } from 'lucide-react';
 
 function isAuthorityPath(): boolean {
@@ -148,7 +153,32 @@ export default function App() {
   const [heatNotifyEnabled, setHeatNotifyEnabled] = useState<boolean>(() =>
     getHeatNotifyPreference()
   );
+  const [telemetrySource, setTelemetrySource] = useState<TelemetrySource>(() => {
+    const saved = readStorage('hg_telemetry_source');
+    return saved === 'esp32' ? 'esp32' : 'open-meteo';
+  });
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => getBrowserNotificationPermission());
   const lastObservedRiskRef = useRef<RiskLevel | null>(null);
+
+  const liveSensor = useLiveSensor(!isAuthority);
+  const usingEsp32 = Boolean(
+    telemetrySource === 'esp32' &&
+      liveSensor.isLive &&
+      liveSensor.temperature !== null &&
+      liveSensor.humidity !== null &&
+      liveSensor.heatIndex !== null &&
+      liveSensor.riskLevel !== null
+  );
+
+  const { activeAlert: tempRiseAlert, dismissAlert: dismissTempRiseAlert } =
+    useTemperatureRiseAlert({
+      liveSensor,
+      enabled: !isAuthority && onboardingState === 'ready',
+      pushEnabled: heatNotifyEnabled && notificationPermission === 'granted',
+      lang,
+    });
 
   // Worker Data states
   const [zones, setZones] = useState<ZoneDetail[]>([]);
@@ -228,6 +258,27 @@ export default function App() {
     writeStorage('c_heat_largetext', largeText.toString());
     document.documentElement.classList.toggle('large-text-mode', largeText);
   }, [largeText]);
+
+  useEffect(() => {
+    writeStorage('hg_telemetry_source', telemetrySource);
+  }, [telemetrySource]);
+
+  useEffect(() => {
+    const syncPermission = () => {
+      setNotificationPermission(getBrowserNotificationPermission());
+    };
+    window.addEventListener('focus', syncPermission);
+    return () => window.removeEventListener('focus', syncPermission);
+  }, []);
+
+  const handleEnableAlerts = useCallback(async () => {
+    const permission = await requestHeatNotificationPermission();
+    setNotificationPermission(permission);
+    if (permission === 'granted') {
+      setHeatNotifyEnabled(true);
+      setHeatNotifyPreference(true);
+    }
+  }, []);
 
   // First-time sign-up bootstrap: anonymous auth + check users/{auth.uid}
   useEffect(() => {
@@ -470,18 +521,26 @@ export default function App() {
 
   // Active risk for pinned alert banner directly beneath the top bar
   const activeZone = zones.find((z) => z.id === selectedZoneId) || zones[0];
-  const activeRisk =
-    userCoords && locationWeather
+  const activeRisk = usingEsp32
+    ? liveSensor.riskLevel
+    : userCoords && locationWeather
       ? locationWeather.risk
       : activeZone?.current_reading?.risk || null;
-  const activeHI =
-    userCoords && locationWeather
+  const activeHI = usingEsp32
+    ? liveSensor.heatIndex
+    : userCoords && locationWeather
       ? locationWeather.heat_index
       : activeZone?.current_reading?.heat_index ?? null;
 
   // Notify ONLY when heat risk rises into Moderate, High, or Extreme (skip cooling to Low)
   useEffect(() => {
-    if (isAuthority || onboardingState !== 'ready' || !activeRisk || activeHI === null) {
+    if (
+      isAuthority ||
+      onboardingState !== 'ready' ||
+      usingEsp32 ||
+      !activeRisk ||
+      activeHI === null
+    ) {
       return;
     }
 
@@ -512,6 +571,7 @@ export default function App() {
   }, [
     isAuthority,
     onboardingState,
+    usingEsp32,
     activeRisk,
     activeHI,
     heatNotifyEnabled,
@@ -683,6 +743,12 @@ export default function App() {
           activeWorkerTab={activeWorkerTab}
           onSelectWorkerTab={handleNavigateWorkerTab}
           alertsCount={alerts.filter((a) => a.level === 'extreme').length}
+          telemetrySource={telemetrySource}
+          onSelectTelemetrySource={setTelemetrySource}
+          esp32IsLive={liveSensor.isLive}
+          esp32UpdatedTimeStr={liveSensor.updatedTimeStr}
+          notificationPermission={notificationPermission}
+          onEnableAlerts={handleEnableAlerts}
         />
 
         {/* Pinned Dismissible Risk Alert Banner under Top Bar (Moderate / High / Extreme) */}
@@ -853,6 +919,8 @@ export default function App() {
                       onNavigateTab={(tab) => handleNavigateWorkerTab(tab)}
                       reliefPoints={reliefPoints}
                       todayBreakCount={todayBreakCount}
+                      useEsp32={usingEsp32}
+                      liveSensor={liveSensor}
                     />
                   )}
 
@@ -926,6 +994,13 @@ export default function App() {
             </div>
           )}
         </main>
+
+        {/* Live ESP32 Temperature-Rise Alert Toast */}
+        <TemperatureRiseToast
+          alert={tempRiseAlert}
+          lang={lang}
+          onDismiss={dismissTempRiseAlert}
+        />
 
         {/* Offline Toast Indicator */}
         <OfflineIndicator lang={lang} />

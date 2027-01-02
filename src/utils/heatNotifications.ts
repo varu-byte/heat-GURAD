@@ -101,6 +101,41 @@ export async function sendHeatRiseNotification(params: {
   return dispatchBrowserNotification(title, body, `heat-rise-${risk}`);
 }
 
+export async function sendEsp32TemperatureRiseNotification(params: {
+  prevTemp: number;
+  nextTemp: number;
+  prevHeatIndex: number;
+  nextHeatIndex: number;
+  riskZone: 'safe' | 'caution' | 'danger';
+  reason: 'danger_threshold' | 'caution_threshold' | 'temp_jump' | 'heat_index_jump';
+  lang: Language;
+}): Promise<boolean> {
+  const { prevTemp, nextTemp, prevHeatIndex, nextHeatIndex, riskZone, reason, lang } = params;
+
+  const tempJumpText = `${prevTemp.toFixed(1)}°C → ${nextTemp.toFixed(1)}°C`;
+  const hiJumpText = `${prevHeatIndex.toFixed(1)}°C → ${nextHeatIndex.toFixed(1)}°C`;
+
+  const title =
+    lang === 'ta'
+      ? reason === 'danger_threshold' || riskZone === 'danger'
+        ? `ESP32 அபாய வெப்ப எச்சரிக்கை (${nextHeatIndex.toFixed(1)}°C)`
+        : reason === 'caution_threshold'
+          ? `ESP32 எச்சரிக்கை நிலை (${nextHeatIndex.toFixed(1)}°C)`
+          : `ESP32 வெப்பநிலை உயர்வு (${tempJumpText})`
+      : reason === 'danger_threshold' || riskZone === 'danger'
+        ? `ESP32 Heat Danger (${nextHeatIndex.toFixed(1)}°C)`
+        : reason === 'caution_threshold'
+          ? `ESP32 Heat Caution (${nextHeatIndex.toFixed(1)}°C)`
+          : `ESP32 Temperature Rise (${tempJumpText})`;
+
+  const body =
+    lang === 'ta'
+      ? `காற்று வெப்பநிலை: ${tempJumpText} · உணரப்படும் வெப்பம்: ${hiJumpText}. நிழலில் ஓய்வெடுத்து குளிர்ந்த நீர் பருகவும்.`
+      : `Air temp: ${tempJumpText} · Feels like: ${hiJumpText}. Move to shade and hydrate.`;
+
+  return dispatchBrowserNotification(title, body, `esp32-temp-rise-${riskZone}`);
+}
+
 export async function sendTestHeatNotification(params: {
   locationName: string;
   lang: Language;
