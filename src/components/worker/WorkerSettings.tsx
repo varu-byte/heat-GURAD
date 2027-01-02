@@ -5,11 +5,13 @@ import {
   Bell,
   BellOff,
   CheckCircle2,
+  Download,
   Languages,
   Loader2,
   LocateFixed,
   MapPin,
   Settings,
+  Smartphone,
   Trash2,
   User as UserIcon,
   X,
@@ -536,6 +538,34 @@ export const WorkerSettings: React.FC<WorkerSettingsProps> = ({
             {notifyFeedback}
           </p>
         )}
+      </Card>
+
+      {/* Native Android App (APK) Download Card */}
+      <Card className="space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="h-11 w-11 rounded-[12px] bg-[#0B3B3C] text-[#F28F5E] flex items-center justify-center shrink-0">
+            <Smartphone className="w-5 h-5" strokeWidth={1.85} aria-hidden="true" />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <h3 className="text-base font-extrabold text-[var(--hg-text)]">
+              {lang === 'ta' ? 'Android செயலி பதிவிறக்கம் (APK)' : 'Download Native Android App (APK)'}
+            </h3>
+            <p className="text-sm text-[var(--hg-text-secondary)]">
+              {lang === 'ta'
+                ? 'v1.2.4 · 16.7 MB · Android 8.0+ — சூரியப் பாதை, வெப்ப வரைபடம், குளிர் வழி, நிழல் & நீர், ESP32 சென்சார் இணைப்பு.'
+                : 'v1.2.4 · 16.7 MB · Android 8.0+ — Includes Sun Scale, interactive Street/Satellite Heat Map, CoolRoute, 16 Relief Spots, and ESP32 Portal.'}
+            </p>
+          </div>
+        </div>
+
+        <a
+          href="/ChennaiHeatGuard.apk"
+          download="ChennaiHeatGuard-v1.2.4.apk"
+          className="w-full sm:w-auto min-h-[48px] px-5 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition shadow-xs"
+        >
+          <Download className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>{lang === 'ta' ? 'Android APK பதிவிறக்கு (v1.2.4)' : 'Download ChennaiHeatGuard-v1.2.4.apk'}</span>
+        </a>
       </Card>
 
       {/* Danger Zone: Delete My Data */}

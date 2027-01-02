@@ -3,7 +3,20 @@ import L from 'leaflet';
 import { ReliefPoint, Language, MapBaseStyle } from '../../types';
 import { WeatherServiceStatus } from '../../../services/weather';
 import { attachBaseLayer } from '../../utils/mapTiles';
-import { Layers, Wifi, WifiOff, Flame, Umbrella, Droplets, Snowflake, Map as MapIcon, Satellite } from 'lucide-react';
+import { getRiskLevel } from '../../utils/heatIndex';
+import { getRiskHexFromHeatIndex } from '../../theme/tokens';
+import { Card, RiskBadge } from '../ui';
+import {
+  Droplets,
+  Flame,
+  Layers,
+  Map as MapIcon,
+  Satellite,
+  Snowflake,
+  Umbrella,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
 
 export interface AuthorityHotspotArea {
   id: string;
@@ -23,38 +36,6 @@ interface Props {
   reliefPoints: ReliefPoint[];
   weatherStatus: WeatherServiceStatus;
   lang: Language;
-}
-
-function getHeatColor(hi: number): string {
-  if (hi < 32) return '#22c55e'; // green LOW
-  if (hi < 36) return '#eab308'; // yellow MODERATE
-  if (hi <= 41) return '#f97316'; // orange HIGH
-  return '#ef4444'; // red EXTREME
-}
-
-function getRiskTag(hi: number, lang: Language): { label: string; cls: string } {
-  if (hi < 32) {
-    return {
-      label: lang === 'ta' ? 'குறைவு (LOW)' : 'LOW (<32°C)',
-      cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-    };
-  }
-  if (hi < 36) {
-    return {
-      label: lang === 'ta' ? 'மிதமான (MODERATE)' : 'MODERATE (32–36°C)',
-      cls: 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300 border-yellow-500/30',
-    };
-  }
-  if (hi <= 41) {
-    return {
-      label: lang === 'ta' ? 'அதிகம் (HIGH)' : 'HIGH (36–41°C)',
-      cls: 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30',
-    };
-  }
-  return {
-    label: lang === 'ta' ? 'தீவிரம் (EXTREME)' : 'EXTREME (>41°C)',
-    cls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
-  };
 }
 
 export const HotspotMap: React.FC<Props> = ({
@@ -114,23 +95,23 @@ export const HotspotMap: React.FC<Props> = ({
 
     layerGroup.clearLayers();
 
-    // 1. Draw area circles colored by Heat Index (<33 green, 33-41 amber, >41 red)
+    // 1. Area circles colored with Coastal Almanac risk tokens
     areas.forEach((a) => {
-      const color = getHeatColor(a.heatIndex);
+      const color = getRiskHexFromHeatIndex(a.heatIndex);
       const areaName = lang === 'ta' ? a.name_ta : a.name;
 
       const circle = L.circle([a.lat, a.lng], {
         color,
         fillColor: color,
-        fillOpacity: 0.35,
-        weight: 3,
+        fillOpacity: 0.28,
+        weight: 2.5,
         radius: 1700,
       });
 
       circle.bindPopup(`
         <div style="font-family: sans-serif; min-width: 185px;">
-          <h4 style="margin: 0; font-size: 13px; font-weight: 800;">${areaName} (Ward ${a.ward_no})</h4>
-          <div style="margin-top: 6px; font-size: 12px;">
+          <h4 style="margin: 0; font-size: 13px; font-weight: 800; color: #0B2627;">${areaName} (Ward ${a.ward_no})</h4>
+          <div style="margin-top: 6px; font-size: 12px; color: #2F4F50;">
             <div>Heat Index: <b style="color: ${color};">${a.heatIndex.toFixed(1)}°C</b></div>
             <div>Air Temp: <b>${a.temp.toFixed(1)}°C</b> &middot; Humidity: <b>${a.humidity}%</b></div>
             <div>Extreme Hours Today (&gt;41°C): <b>${a.extremeHoursToday}h</b></div>
@@ -143,59 +124,61 @@ export const HotspotMap: React.FC<Props> = ({
         className: 'hotspot-area-label',
         html: `
           <div style="
-            background: rgba(12, 10, 9, 0.84);
+            background: #0B3B3C;
             color: #ffffff;
-            font-size: 10px;
-            font-weight: 700;
-            padding: 2px 6px;
-            border-radius: 5px;
-            border-left: 3px solid ${color};
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 9999px;
+            border: 2px solid ${color};
             white-space: nowrap;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.35);
+            box-shadow: 0 3px 10px rgba(11,59,60,0.35);
           ">
-            ${a.name} (${a.heatIndex.toFixed(1)}°C)
+            ${a.name} · ${a.heatIndex.toFixed(1)}°
           </div>
         `,
-        iconSize: [96, 20],
-        iconAnchor: [48, 10],
+        iconSize: [110, 24],
+        iconAnchor: [55, 12],
       });
       layerGroup.addLayer(L.marker([a.lat, a.lng], { icon: labelIcon }));
     });
 
-    // 2. Draw static relief points by independent layer toggles
+    // 2. Crisp SVG relief pins matching WorkerMap
     reliefPoints.forEach((rp) => {
       if (rp.type === 'shade' && !showShade) return;
       if (rp.type === 'water' && !showWater) return;
       if (rp.type === 'cooling' && !showCooling) return;
 
-      let symbol = '💧';
-      let bg = '#0284c7';
-      let typeLabel = 'Water Point';
-      if (rp.type === 'shade') {
-        symbol = '☂️';
-        bg = '#16a34a';
-        typeLabel = 'Shade Shelter';
-      } else if (rp.type === 'cooling') {
-        symbol = '❄️';
-        bg = '#7c3aed';
-        typeLabel = 'Cooling Center';
-      }
+      const bg =
+        rp.type === 'shade' ? '#15803D' : rp.type === 'cooling' ? '#4F46E5' : '#0369A1';
+      const typeLabel =
+        rp.type === 'shade'
+          ? 'Shade Shelter'
+          : rp.type === 'cooling'
+            ? 'Cooling Center'
+            : 'Water Point';
+      const svgIcon =
+        rp.type === 'shade'
+          ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10.06 10.06 1 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/></svg>'
+          : rp.type === 'cooling'
+            ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/></svg>'
+            : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
 
       const icon = L.divIcon({
         className: 'static-relief-pin',
-        html: `<div style="background:${bg};color:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.35);">${symbol}</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        html: `<div style="background:${bg};color:white;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.32);">${svgIcon}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
       });
 
       const title = lang === 'ta' ? rp.name_ta : rp.name;
       const addr = lang === 'ta' ? rp.address_ta : rp.address;
       const marker = L.marker([rp.lat, rp.lng], { icon });
       marker.bindPopup(
-        `<div style="font-family:sans-serif;min-width:170px;">
-          <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:${bg};">${typeLabel}</div>
-          <div style="font-size:12px;font-weight:800;margin-top:2px;">${title}</div>
-          <div style="font-size:11px;color:#57534e;margin-top:2px;">${addr}</div>
+        `<div style="font-family:sans-serif;min-width:175px;">
+          <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:${bg};">${typeLabel}</div>
+          <div style="font-size:13px;font-weight:800;color:#0B2627;margin-top:2px;">${title}</div>
+          <div style="font-size:11px;color:#4D6A6B;margin-top:2px;">${addr}</div>
         </div>`
       );
       layerGroup.addLayer(marker);
@@ -206,210 +189,209 @@ export const HotspotMap: React.FC<Props> = ({
     .sort((a, b) => b.heatIndex - a.heatIndex || b.extremeHoursToday - a.extremeHoursToday)
     .slice(0, 5);
 
+  const focusAreaOnMap = (area: AuthorityHotspotArea) => {
+    mapInstanceRef.current?.flyTo([area.lat, area.lng], 13, { duration: 0.45 });
+  };
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[11px] font-extrabold uppercase tracking-widest text-rose-500">
-            01 &middot; {lang === 'ta' ? 'வெப்ப மையங்கள்' : 'HOTSPOTS'}
-          </span>
-          <h3 className="text-base sm:text-lg font-black text-stone-900 dark:text-stone-100">
+          <h3 className="text-base sm:text-lg font-extrabold text-[var(--hg-text)]">
             {lang === 'ta'
               ? 'சென்னை நேரடி வெப்ப அழுத்த வரைபடம்'
               : 'Live Area Heat Index Map & Top 5 Hotspots'}
           </h3>
+          <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">
+            {lang === 'ta'
+              ? 'Open-Meteo நேரடி தரவு மற்றும் நிவாரண மைய அடுக்குகள்'
+              : 'Live area heat index overlaid with Chennai relief shelters and water stations'}
+          </p>
         </div>
 
-        {/* Layer toggles for Street/Satellite, shade, water, and cooling points */}
-        <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-stone-900 px-3 py-2 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs">
-          <div className="inline-flex items-center rounded-xl bg-stone-100 dark:bg-stone-800 p-0.5 border border-stone-200 dark:border-stone-700 mr-1">
+        {/* Layer toggles */}
+        <div className="flex flex-wrap items-center gap-2 hg-card px-3 py-2">
+          <div className="inline-flex items-center rounded-[10px] bg-[var(--hg-surface-muted)] p-0.5 border border-[var(--hg-border)]">
             <button
               type="button"
               onClick={() => setMapStyle('street')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[8px] text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                 mapStyle === 'street'
-                  ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+                  ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
+                  : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
               }`}
             >
-              <MapIcon className="w-3.5 h-3.5" />
+              <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{lang === 'ta' ? 'தெரு' : 'Street'}</span>
             </button>
             <button
               type="button"
               onClick={() => setMapStyle('satellite')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[8px] text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                 mapStyle === 'satellite'
-                  ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white'
+                  ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
+                  : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
               }`}
             >
-              <Satellite className="w-3.5 h-3.5" />
+              <Satellite className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{lang === 'ta' ? 'செயற்கைக்கோள்' : 'Satellite'}</span>
             </button>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 dark:text-stone-300 mr-1">
-            <Layers className="w-3.5 h-3.5 text-orange-500" />
-            {lang === 'ta' ? 'அடுக்குகள்:' : 'Layers:'}
+          <span className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-[var(--hg-text-muted)] px-1">
+            <Layers className="w-3.5 h-3.5 text-[var(--hg-link)]" aria-hidden="true" />
           </span>
 
           <button
             type="button"
             onClick={() => setShowShade((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[10px] text-xs font-bold border transition cursor-pointer ${
               showShade
-                ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
-                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                ? 'bg-[#15803D] text-white border-[#15803D]'
+                : 'bg-[var(--hg-surface-muted)] text-[var(--hg-text-secondary)] border-[var(--hg-border)]'
             }`}
           >
-            <Umbrella className="w-3.5 h-3.5" />
+            <Umbrella className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{lang === 'ta' ? `நிழல் (${shadeCount})` : `Shade (${shadeCount})`}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowWater((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[10px] text-xs font-bold border transition cursor-pointer ${
               showWater
-                ? 'bg-sky-600 text-white border-sky-500 shadow-xs'
-                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                ? 'bg-[#0369A1] text-white border-[#0369A1]'
+                : 'bg-[var(--hg-surface-muted)] text-[var(--hg-text-secondary)] border-[var(--hg-border)]'
             }`}
           >
-            <Droplets className="w-3.5 h-3.5" />
+            <Droplets className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{lang === 'ta' ? `தண்ணீர் (${waterCount})` : `Water (${waterCount})`}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowCooling((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[10px] text-xs font-bold border transition cursor-pointer ${
               showCooling
-                ? 'bg-violet-600 text-white border-violet-500 shadow-xs'
-                : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-700'
+                ? 'bg-[#4F46E5] text-white border-[#4F46E5]'
+                : 'bg-[var(--hg-surface-muted)] text-[var(--hg-text-secondary)] border-[var(--hg-border)]'
             }`}
           >
-            <Snowflake className="w-3.5 h-3.5" />
+            <Snowflake className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{lang === 'ta' ? `குளிர் (${coolingCount})` : `Cooling (${coolingCount})`}</span>
           </button>
         </div>
       </div>
 
       {/* Main Map + Right Panel Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Leaflet + OpenStreetMap Map */}
-        <div className="lg:col-span-8 flex flex-col gap-2">
-          <div className="relative w-full h-[420px] sm:h-[470px] rounded-3xl overflow-hidden shadow-md border border-stone-200 dark:border-stone-800">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Leaflet Map */}
+        <div className="lg:col-span-8 flex flex-col gap-3">
+          <div className="relative w-full h-[420px] sm:h-[460px] rounded-[14px] overflow-hidden shadow-xs border border-[var(--hg-border)]">
             <div ref={mapContainerRef} className="w-full h-full" />
           </div>
 
-          {/* Heat Index Color Legend */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-[11px] font-bold">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300">
-                <span className="w-3 h-3 rounded-full bg-[#22c55e] inline-block" />
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-[12px] bg-[var(--hg-surface)] border border-[var(--hg-border)] text-xs font-bold">
+            <div className="flex flex-wrap items-center gap-4 text-[var(--hg-text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#15803D] inline-block" />
                 {lang === 'ta' ? '< 32°C குறைவு' : '< 32°C Low'}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300">
-                <span className="w-3 h-3 rounded-full bg-[#eab308] inline-block" />
-                {lang === 'ta' ? '32–36°C மிதமான' : '32–36°C Moderate'}
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#B45309] inline-block" />
+                {lang === 'ta' ? '32–36°C மிதம்' : '32–36°C Mod'}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300">
-                <span className="w-3 h-3 rounded-full bg-[#f97316] inline-block" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#C2410C] inline-block" />
                 {lang === 'ta' ? '36–41°C அதிகம்' : '36–41°C High'}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300">
-                <span className="w-3 h-3 rounded-full bg-[#ef4444] inline-block" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#B91C1C] inline-block" />
                 {lang === 'ta' ? '> 41°C தீவிரம்' : '> 41°C Extreme'}
               </span>
             </div>
-            <span className="text-stone-500 dark:text-stone-400">
-              {lang === 'ta'
-                ? 'தரவு: getReadings() & heatIndex()'
-                : 'Computed via getReadings() & heatIndex()'}
+            <span className="text-[11px] text-[var(--hg-text-muted)]">
+              {lang === 'ta' ? 'தரவு: Open-Meteo' : 'Live Open-Meteo + Rothfusz HI'}
             </span>
           </div>
         </div>
 
-        {/* Right Panel: Live/Offline Badge + Top 5 Hottest Areas Now */}
-        <div className="lg:col-span-4 bg-white dark:bg-stone-900 rounded-3xl p-4 sm:p-5 border border-stone-200 dark:border-stone-800 shadow-sm flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-stone-200 dark:border-stone-800 pb-3">
+        {/* Right Panel: Top 5 Hottest Areas Now */}
+        <Card className="lg:col-span-4 flex flex-col justify-between gap-4">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--hg-border)] pb-3">
               <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-rose-500" />
-                <h4 className="text-sm font-black text-stone-900 dark:text-stone-100">
-                  {lang === 'ta' ? 'இப்போது அதிக வெப்பமான 5 பகுதிகள்' : 'Top 5 Hottest Areas Now'}
+                <Flame className="w-4 h-4 text-[#D95D39]" aria-hidden="true" />
+                <h4 className="text-sm font-extrabold text-[var(--hg-text)]">
+                  {lang === 'ta' ? 'அதிக வெப்பமான 5 பகுதிகள்' : 'Top 5 Hottest Areas'}
                 </h4>
               </div>
 
-              {/* Live / Offline Badge */}
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold border ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                   weatherStatus.isLive
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                    : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800'
+                    : 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-800'
                 }`}
               >
                 {weatherStatus.isLive ? (
-                  <Wifi className="w-3 h-3" />
+                  <Wifi className="w-3 h-3" aria-hidden="true" />
                 ) : (
-                  <WifiOff className="w-3 h-3" />
+                  <WifiOff className="w-3 h-3" aria-hidden="true" />
                 )}
-                <span>{weatherStatus.badge || (weatherStatus.isLive ? 'Live' : 'Offline')}</span>
+                <span>{weatherStatus.isLive ? 'Live' : 'Offline'}</span>
               </span>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {top5Hottest.map((area, idx) => {
-                const risk = getRiskTag(area.heatIndex, lang);
-                const barColor = getHeatColor(area.heatIndex);
+                const risk = getRiskLevel(area.heatIndex);
+                const barColor = getRiskHexFromHeatIndex(area.heatIndex);
 
                 return (
-                  <div
+                  <button
                     key={area.id}
-                    className="p-3 rounded-2xl bg-stone-50 dark:bg-stone-950/70 border border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-3"
+                    type="button"
+                    onClick={() => focusAreaOnMap(area)}
+                    className="w-full p-3 rounded-[12px] bg-[var(--hg-surface-muted)] hover:bg-[var(--hg-border)] border border-[var(--hg-border)] flex items-center justify-between gap-3 text-left transition cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black text-white shrink-0"
+                        className="w-7 h-7 rounded-[8px] flex items-center justify-center text-xs font-extrabold text-white shrink-0 tabular-nums"
                         style={{ backgroundColor: barColor }}
                       >
                         #{idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-extrabold text-stone-900 dark:text-stone-100 truncate">
+                        <div className="text-sm font-extrabold text-[var(--hg-text)] truncate">
                           {lang === 'ta' ? area.name_ta : area.name}
                         </div>
-                        <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                        <div className="text-xs text-[var(--hg-text-muted)] tabular-nums">
                           {lang === 'ta'
-                            ? `இன்று >41°C: ${area.extremeHoursToday} மணி`
-                            : `Extreme hours today: ${area.extremeHoursToday}h`}
+                            ? `>41°C: ${area.extremeHoursToday} மணி`
+                            : `Extreme today: ${area.extremeHoursToday}h`}
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <div className="text-base font-black text-stone-900 dark:text-white">
+                    <div className="text-right shrink-0 space-y-1">
+                      <div className="text-base font-extrabold text-[var(--hg-text)] tabular-nums leading-none">
                         {area.heatIndex.toFixed(1)}°C
                       </div>
-                      <span
-                        className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold border ${risk.cls}`}
-                      >
-                        {risk.label}
-                      </span>
+                      <RiskBadge risk={risk} lang={lang} compact />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="text-[11px] text-stone-500 dark:text-stone-400 pt-2 border-t border-stone-200 dark:border-stone-800">
+          <p className="text-[11px] text-[var(--hg-text-muted)] pt-2 border-t border-[var(--hg-border)]">
             {lang === 'ta'
               ? 'நிவாரண இடங்கள்: data/relief-points.json (படிக்க மட்டும்)'
-              : 'Static relief inventory loaded from data/relief-points.json (read-only).'}
-          </div>
-        </div>
+              : 'Tap any hotspot to center map · Static relief inventory (read-only).'}
+          </p>
+        </Card>
       </div>
     </section>
   );

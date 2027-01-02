@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { Flame, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import { HourlyForecast, Language } from '../../types';
+import { formatHour12 } from '../../utils/heatIndex';
 import { getRiskToken } from '../../theme/tokens';
 
 export interface HourlyCardProps {
@@ -37,13 +38,14 @@ export const HourlyCard: React.FC<HourlyCardProps> = React.memo(({
 }) => {
   const token = getRiskToken(item.risk);
   const riskShort = lang === 'ta' ? token.shortTa : token.shortEn;
+  const clockLabel = formatHour12(item.hour_num);
 
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={isSelected}
-      aria-label={`${item.hour}, ${Math.round(item.heat_index)}°C feels like, ${riskShort}`}
+      aria-label={`${clockLabel}, ${Math.round(item.heat_index)}°C feels like, ${riskShort}`}
       className="group shrink-0 snap-start w-[86px] min-h-[124px] p-0 bg-transparent border-0 rounded-2xl text-center cursor-pointer"
     >
       <span
@@ -71,7 +73,7 @@ export const HourlyCard: React.FC<HourlyCardProps> = React.memo(({
                 : 'text-[var(--hg-text-secondary)]'
             }`}
           >
-            {isCurrent ? (lang === 'ta' ? 'இப்போது' : 'Now') : item.hour}
+            {isCurrent ? (lang === 'ta' ? 'இப்போது' : 'Now') : clockLabel}
           </span>
         </div>
 

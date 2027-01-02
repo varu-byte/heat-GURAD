@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   Bell,
   Compass,
+  Download,
   Eye,
   HardHat,
   Home,
@@ -14,6 +15,7 @@ import {
   Settings,
   ShieldAlert,
   SlidersHorizontal,
+  Smartphone,
   Sun,
   Thermometer,
   Type,
@@ -199,6 +201,16 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            <a
+              href="/ChennaiHeatGuard.apk"
+              download="ChennaiHeatGuard-v1.2.4.apk"
+              title={lang === 'ta' ? 'Android செயலியைப் பதிவிறக்கு (APK)' : 'Download Android App (APK v1.2.4)'}
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white text-xs font-extrabold transition whitespace-nowrap shadow-xs"
+            >
+              <Download className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>{lang === 'ta' ? 'Android APK' : 'Android APK'}</span>
+            </a>
+
             <div className="hidden sm:block">
               <PWAInstallButton lang={lang} />
             </div>
@@ -337,6 +349,16 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
 
                   <div className="pt-2 border-t border-[var(--hg-border)] space-y-2">
+                    <a
+                      href="/ChennaiHeatGuard.apk"
+                      download="ChennaiHeatGuard-v1.2.4.apk"
+                      onClick={() => setPrefsOpen(false)}
+                      className="w-full min-h-[48px] px-3.5 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white text-sm font-extrabold flex items-center justify-center gap-2 transition"
+                    >
+                      <Smartphone className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span>{lang === 'ta' ? 'Android APK பதிவிறக்கு (v1.2.4)' : 'Download Android APK (v1.2.4)'}</span>
+                    </a>
+
                     <div className="sm:hidden">
                       <PWAInstallButton lang={lang} />
                     </div>

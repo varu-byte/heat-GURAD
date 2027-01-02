@@ -302,8 +302,8 @@ export const WorkerAlerts: React.FC<Props> = ({
       title: lang === 'ta' ? 'நிழல் ஓய்வு: மணிக்கு 15 நிமிடம்' : 'Shade breaks: 15 min every hour',
       body:
         lang === 'ta'
-          ? '12:00 முதல் 16:00 வரை நேரடி வெயிலைத் தவிர்க்கவும். குளிர்ந்த துணியை கழுத்து மற்றும் மணிக்கட்டில் வைக்கவும்.'
-          : 'Reduce heavy outdoor effort between 12:00 and 16:00. Cool your neck and wrists with a damp cotton cloth during breaks.',
+          ? 'மதியம் 12 முதல் மாலை 4 மணி வரை நேரடி வெயிலைத் தவிர்க்கவும். குளிர்ந்த துணியை கழுத்து மற்றும் மணிக்கட்டில் வைக்கவும்.'
+          : 'Reduce heavy outdoor effort between 12 PM and 4 PM. Cool your neck and wrists with a damp cotton cloth during breaks.',
       icon: <Umbrella className="w-6 h-6 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />,
       badge: lang === 'ta' ? 'நிழல் பாதுகாப்பு' : 'Shade Protocol',
     },
@@ -499,8 +499,9 @@ export const WorkerAlerts: React.FC<Props> = ({
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--hg-text-muted)] tabular-nums">
                         <Clock className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                         {new Date(alert.timestamp).toLocaleTimeString([], {
-                          hour: '2-digit',
+                          hour: 'numeric',
                           minute: '2-digit',
+                          hour12: true,
                         })}
                       </span>
                     </div>

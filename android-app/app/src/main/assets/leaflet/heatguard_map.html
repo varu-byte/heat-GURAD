@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <style>
+/*__LEAFLET_CSS__*/
+  </style>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #DCEAE4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #DCEAE4;
+    }
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255, 255, 255, 0.82) !important;
+      padding: 1px 5px !important;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 14px !important;
+      box-shadow: 0 8px 24px rgba(11, 59, 60, 0.25) !important;
+    }
+    .hg-zone-pin {
+      background: #163B28;
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 12px;
+      border-radius: 9999px;
+      padding: 3px 9px 3px 5px;
+      box-shadow: 0 4px 12px rgba(17, 28, 21, 0.38);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .hg-zone-temp {
+      color: #FFFFFF;
+      font-weight: 900;
+      border-radius: 9999px;
+      padding: 1px 6px;
+      font-size: 11px;
+    }
+    .hg-endpoint-pin {
+      background: #163B28;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+/*__LEAFLET_JS__*/
+  </script>
+  <script>
+    (function() {
+      var mapEl = document.getElementById('map');
+      var map = L.map(mapEl, {
+        center: [13.05, 80.22],
+        zoom: 12,
+        minZoom: 10,
+        maxZoom: 19,
+        zoomControl: false,
+        preferCanvas: true
+      });
+
+      // Key-free Street tile layers: Esri World Street Map primary (same reliable host as Satellite), OSM fallback
+      var streetProviders = [
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri &amp; Contributors',
+          maxZoom: 19
+        }),
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap',
+          maxZoom: 19
+        })
+      ];
+
+      var satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '&copy; Esri World Imagery',
+        maxZoom: 19
+      });
+
+      var streetProviderIdx = 0;
+      var tileErrors = 0;
+      var currentStyle = 'street';
+      var activeTileLayer = streetProviders[0].addTo(map);
+
+      function attachTileFailover(layer) {
+        layer.off('tileerror');
+        layer.on('tileerror', function() {
+          if (currentStyle !== 'street') return;
+          tileErrors += 1;
+          if (tileErrors >= 4 && streetProviderIdx < streetProviders.length - 1) {
+            tileErrors = 0;
+            map.removeLayer(activeTileLayer);
+            streetProviderIdx += 1;
+            activeTileLayer = streetProviders[streetProviderIdx].addTo(map);
+            attachTileFailover(activeTileLayer);
+          }
+        });
+      }
+      attachTileFailover(activeTileLayer);
+
+      var mainGroup = L.layerGroup().addTo(map);
+      var reliefGroup = L.layerGroup().addTo(map);
+      var hasFittedRouteOnce = false;
+      var lastRouteKey = '';
+
+      function forceResize() {
+        try { map.invalidateSize(true); } catch (e) {}
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(forceResize).observe(mapEl);
+      }
+      window.addEventListener('resize', forceResize);
+      setTimeout(forceResize, 60);
+      setTimeout(forceResize, 300);
+      setTimeout(forceResize, 900);
+
+      window.hgSetStyle = function(style) {
+        currentStyle = style === 'satellite' ? 'satellite' : 'street';
+        if (currentStyle === 'satellite') {
+          if (activeTileLayer !== satelliteLayer) {
+            map.removeLayer(activeTileLayer);
+            activeTileLayer = satelliteLayer.addTo(map);
+          }
+        } else {
+          var targetStreet = streetProviders[streetProviderIdx];
+          if (activeTileLayer !== targetStreet) {
+            map.removeLayer(activeTileLayer);
+            activeTileLayer = targetStreet.addTo(map);
+            attachTileFailover(activeTileLayer);
+          }
+        }
+        forceResize();
+      };
+
+      window.hgFlyTo = function(lat, lng, zoom) {
+        map.flyTo([lat, lng], zoom || 13, { duration: 0.45 });
+      };
+
+      map.on('click', function(e) {
+        if (window.AndroidBridge && window.AndroidBridge.onMapTapped) {
+          window.AndroidBridge.onMapTapped(e.latlng.lat, e.latlng.lng);
+        }
+      });
+
+      function reliefMarkerHtml(type) {
+        var bg = type === 'shade' ? '#1B7A43' : type === 'cooling' ? '#3949AB' : '#0277BD';
+        var svg = type === 'shade'
+          ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><path d="M22 12a10.06 10.06 1 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/></svg>'
+          : type === 'cooling'
+            ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/></svg>'
+            : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
+        return '<div style="background:' + bg + ';width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.34);">' + svg + '</div>';
+      }
+
+      window.hgRenderHeatMap = function(data) {
+        forceResize();
+        mainGroup.clearLayers();
+        reliefGroup.clearLayers();
+
+        if (data.showHeatRisk && Array.isArray(data.zones)) {
+          data.zones.forEach(function(z) {
+            var isSelected = z.id === data.selectedZoneId;
+            var circle = L.circle([z.lat, z.lng], {
+              color: z.color,
+              fillColor: z.color,
+              fillOpacity: isSelected ? 0.36 : 0.24,
+              weight: isSelected ? 3.5 : 2,
+              radius: 1450
+            });
+            circle.on('click', function() {
+              if (window.AndroidBridge && window.AndroidBridge.onZoneSelected) {
+                window.AndroidBridge.onZoneSelected(z.id);
+              }
+            });
+            mainGroup.addLayer(circle);
+
+            var icon = L.divIcon({
+              className: 'hg-zone-wrapper',
+              html: '<div class="hg-zone-pin" style="border:2px solid ' + z.color + ';"><span class="hg-zone-temp" style="background:' + z.color + ';">' + Math.round(z.heatIndex) + '&deg;</span><span>' + z.label + '</span></div>',
+              iconSize: [122, 28],
+              iconAnchor: [61, 14]
+            });
+            var marker = L.marker([z.lat, z.lng], { icon: icon, zIndexOffset: isSelected ? 600 : 100 });
+            marker.on('click', function() {
+              if (window.AndroidBridge && window.AndroidBridge.onZoneSelected) {
+                window.AndroidBridge.onZoneSelected(z.id);
+              }
+            });
+            mainGroup.addLayer(marker);
+          });
+        }
+
+        if (data.userCoords) {
+          var u = data.userCoords;
+          L.circle([u.lat, u.lng], {
+            color: '#0277BD',
+            fillColor: '#0277BD',
+            fillOpacity: 0.22,
+            weight: 2.5,
+            radius: 450
+          }).addTo(mainGroup);
+
+          var youIcon = L.divIcon({
+            className: 'hg-you-pin',
+            html: '<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);"><div style="background:#0277BD;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.3);margin-bottom:3px;white-space:nowrap;">You (GPS)</div><div style="width:14px;height:14px;border-radius:50%;background:#0277BD;border:3px solid #fff;box-shadow:0 0 0 4px rgba(2,119,189,0.3);"></div></div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          L.marker([u.lat, u.lng], { icon: youIcon, zIndexOffset: 900 }).addTo(mainGroup);
+        }
+
+        if (Array.isArray(data.reliefPoints)) {
+          data.reliefPoints.forEach(function(rp) {
+            var rpIcon = L.divIcon({
+              className: 'hg-relief-wrapper',
+              html: reliefMarkerHtml(rp.type),
+              iconSize: [26, 26],
+              iconAnchor: [13, 13]
+            });
+            var m = L.marker([rp.lat, rp.lng], { icon: rpIcon, zIndexOffset: 250 });
+            m.bindPopup('<div style="min-width:170px;"><div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#163B28;">' + rp.type + '</div><div style="font-size:13px;font-weight:800;margin-top:2px;">' + rp.name + '</div><div style="font-size:11px;color:#53695B;margin-top:2px;">' + rp.address + '</div></div>');
+            reliefGroup.addLayer(m);
+          });
+        }
+      };
+
+      window.hgRenderCoolRoute = function(data) {
+        forceResize();
+        mainGroup.clearLayers();
+        reliefGroup.clearLayers();
+
+        var bounds = L.latLngBounds();
+
+        if (Array.isArray(data.routes)) {
+          var ordered = data.routes.slice().sort(function(a, b) {
+            return a.id === data.selectedRouteId ? 1 : b.id === data.selectedRouteId ? -1 : 0;
+          });
+
+          ordered.forEach(function(r) {
+            if (!Array.isArray(r.points) || r.points.length < 2) return;
+            var isSelected = r.id === data.selectedRouteId;
+            var poly = L.polyline(r.points, {
+              color: r.color,
+              weight: isSelected ? 6.5 : 3.5,
+              opacity: isSelected ? 0.96 : 0.55,
+              dashArray: isSelected ? null : '7 7',
+              lineCap: 'round',
+              lineJoin: 'round'
+            });
+            poly.on('click', function() {
+              if (window.AndroidBridge && window.AndroidBridge.onRouteSelected) {
+                window.AndroidBridge.onRouteSelected(r.id);
+              }
+            });
+            mainGroup.addLayer(poly);
+            r.points.forEach(function(pt) { bounds.extend(pt); });
+          });
+        }
+
+        if (data.start) {
+          var sIcon = L.divIcon({
+            className: 'hg-start-wrapper',
+            html: '<div class="hg-endpoint-pin" style="border:2px solid #1A7F45;">START</div>',
+            iconSize: [56, 24],
+            iconAnchor: [28, 12]
+          });
+          L.marker([data.start.lat, data.start.lng], { icon: sIcon, zIndexOffset: 900 }).addTo(mainGroup);
+          bounds.extend([data.start.lat, data.start.lng]);
+        }
+
+        if (data.end) {
+          var eIcon = L.divIcon({
+            className: 'hg-end-wrapper',
+            html: '<div class="hg-endpoint-pin" style="border:2px solid #D32F2F;">GOAL</div>',
+            iconSize: [52, 24],
+            iconAnchor: [26, 12]
+          });
+          L.marker([data.end.lat, data.end.lng], { icon: eIcon, zIndexOffset: 900 }).addTo(mainGroup);
+          bounds.extend([data.end.lat, data.end.lng]);
+        }
+
+        if (data.showRelief && Array.isArray(data.reliefPoints)) {
+          data.reliefPoints.forEach(function(rp) {
+            var rpIcon = L.divIcon({
+              className: 'hg-relief-wrapper',
+              html: reliefMarkerHtml(rp.type),
+              iconSize: [24, 24],
+              iconAnchor: [12, 12]
+            });
+            var m = L.marker([rp.lat, rp.lng], { icon: rpIcon, zIndexOffset: 400 });
+            m.bindPopup('<div style="min-width:160px;"><div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#163B28;">' + rp.type + '</div><div style="font-size:13px;font-weight:800;margin-top:2px;">' + rp.name + '</div></div>');
+            reliefGroup.addLayer(m);
+          });
+        }
+
+        var routeKey = (data.start ? data.start.lat + ',' + data.start.lng : '') + '->' + (data.end ? data.end.lat + ',' + data.end.lng : '');
+        if (bounds.isValid() && (!hasFittedRouteOnce || routeKey !== lastRouteKey)) {
+          hasFittedRouteOnce = true;
+          lastRouteKey = routeKey;
+          map.fitBounds(bounds.pad(0.24), { maxZoom: 16 });
+        }
+      };
+
+      if (window.AndroidBridge && window.AndroidBridge.onMapReady) {
+        window.AndroidBridge.onMapReady();
+      }
+    })();
+  </script>
+</body>
+</html>

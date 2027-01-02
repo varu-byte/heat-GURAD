@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CheckCircle2,
   Eye,
   Lock,
   MapPin,
@@ -28,6 +27,7 @@ import {
   saveMonitoredLocationToFirestore,
   saveRecipientToFirestore,
 } from '../../services/firebase';
+import { Card } from '../ui';
 
 interface Props {
   overview: EscalationOverviewResponse;
@@ -268,18 +268,18 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
   return (
     <div className="space-y-6">
       {!isAdmin && (
-        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
-            <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/70 rounded-[14px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-amber-950 dark:text-amber-100">
+            <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309] dark:text-amber-300" aria-hidden="true" />
             <span>
-              Viewing masked recipient summaries. Sign in as authenticated administrator (
+              Viewing masked recipient summaries. Sign in as administrator (
               <strong>{BOOTSTRAPPED_ADMIN_EMAIL}</strong>) to add locations, manage phone numbers, toggle opt-in status, or remove subscribers.
             </span>
           </div>
           <button
             type="button"
             onClick={onSignInAdmin}
-            className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-orange-600 text-white text-xs font-bold shrink-0 cursor-pointer"
+            className="min-h-[44px] px-4 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-xs font-extrabold shrink-0 cursor-pointer transition"
           >
             Admin Google Sign-In
           </button>
@@ -288,10 +288,11 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
 
       {feedback && (
         <div
-          className={`rounded-xl px-4 py-2.5 text-xs font-semibold border ${
+          role="status"
+          className={`rounded-[12px] px-4 py-3 text-xs sm:text-sm font-semibold border ${
             feedback.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300'
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800 text-red-900 dark:text-red-200'
           }`}
         >
           {feedback.text}
@@ -299,22 +300,23 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
       )}
 
       {/* 1. Location-Based Notification Targeting Preview */}
-      <section className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <Card as="section" className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h4 className="text-sm font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-              <Eye className="w-4 h-4 text-blue-500" />
-              Location-Based Notification Targeting Check
+            <h4 className="text-base font-extrabold text-[var(--hg-text)] flex items-center gap-2">
+              <Eye className="w-4 h-4 text-[var(--hg-link)]" aria-hidden="true" />
+              <span>Location-Based Notification Targeting Check</span>
             </h4>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              Verifies only opted-in, active subscribers subscribed to the affected location are notified (e.g., Chennai alerts never notify Coimbatore subscribers).
+            <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">
+              Verifies only opted-in, active subscribers subscribed to the affected location are notified.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <select
+              aria-label="Preview location"
               value={previewLocationId}
               onChange={(e) => setPreviewLocationId(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs font-bold"
+              className="min-h-[44px] px-3 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-xs font-bold text-[var(--hg-text)]"
             >
               {locations.map((l) => (
                 <option key={l.locationId} value={l.locationId}>
@@ -323,9 +325,10 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
               ))}
             </select>
             <select
+              aria-label="Preview risk level"
               value={previewRisk}
               onChange={(e) => setPreviewRisk(e.target.value as RiskLevel)}
-              className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs font-bold uppercase"
+              className="min-h-[44px] px-3 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-xs font-bold uppercase text-[var(--hg-text)]"
             >
               <option value="low">LOW</option>
               <option value="moderate">MODERATE</option>
@@ -336,35 +339,46 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
         </div>
 
         {previewResult && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-            <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800">
-              <span className="text-[11px] font-bold uppercase text-stone-500 block mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="p-3.5 rounded-[12px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)]">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)] block mb-1.5">
                 SMS Targets Matched ({previewResult.smsCount})
               </span>
               {previewResult.smsRecipients.length === 0 ? (
-                <span className="text-stone-500">No opted-in SMS recipients for this location &amp; risk level.</span>
+                <span className="text-[var(--hg-text-muted)]">
+                  No opted-in SMS recipients for this location &amp; risk level.
+                </span>
               ) : (
                 <ul className="space-y-1">
                   {previewResult.smsRecipients.map((r) => (
-                    <li key={r.id} className="font-semibold text-stone-800 dark:text-stone-200">
-                      &bull; {r.name} <span className="text-stone-500">({r.locationIds.join(', ')})</span>
+                    <li key={r.id} className="font-bold text-[var(--hg-text)]">
+                      &bull; {r.name}{' '}
+                      <span className="font-normal text-[var(--hg-text-muted)]">
+                        ({r.locationIds.join(', ')})
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
 
-            <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800">
-              <span className="text-[11px] font-bold uppercase text-stone-500 block mb-1">
-                Push Targets Matched ({previewResult.pushCount} subscribers &middot; {previewResult.deviceTokenCount} devices)
+            <div className="p-3.5 rounded-[12px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)]">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)] block mb-1.5">
+                Push Targets Matched ({previewResult.pushCount} subscribers &middot;{' '}
+                {previewResult.deviceTokenCount} devices)
               </span>
               {previewResult.pushRecipients.length === 0 ? (
-                <span className="text-stone-500">No opted-in push recipients for this location &amp; risk level.</span>
+                <span className="text-[var(--hg-text-muted)]">
+                  No opted-in push recipients for this location &amp; risk level.
+                </span>
               ) : (
                 <ul className="space-y-1">
                   {previewResult.pushRecipients.map((r) => (
-                    <li key={r.id} className="font-semibold text-stone-800 dark:text-stone-200">
-                      &bull; {r.name} <span className="text-stone-500">({r.locationIds.join(', ')})</span>
+                    <li key={r.id} className="font-bold text-[var(--hg-text)]">
+                      &bull; {r.name}{' '}
+                      <span className="font-normal text-[var(--hg-text-muted)]">
+                        ({r.locationIds.join(', ')})
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -372,33 +386,31 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
             </div>
           </div>
         )}
-      </section>
+      </Card>
 
       {/* 2. Monitored Locations Panel */}
-      <section className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="text-sm sm:text-base font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-orange-500" />
-              Monitored Locations ({locations.length})
-            </h4>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              Only locations marked <strong>Enabled</strong> are evaluated by the 15-minute scheduler.
-            </p>
-          </div>
+      <Card as="section" className="space-y-4">
+        <div>
+          <h4 className="text-base font-extrabold text-[var(--hg-text)] flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-[#D95D39]" aria-hidden="true" />
+            <span>Monitored Locations ({locations.length})</span>
+          </h4>
+          <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">
+            Only locations marked <strong>Enabled</strong> are evaluated by the autonomous backend scheduler.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {locations.map((loc) => (
             <div
               key={loc.locationId}
-              className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex items-center justify-between gap-2"
+              className="p-3.5 rounded-[12px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <div className="font-bold text-xs text-stone-900 dark:text-stone-100 truncate">
+                <div className="font-extrabold text-sm text-[var(--hg-text)] truncate">
                   {loc.name}
                 </div>
-                <div className="text-[11px] text-stone-500 tabular-nums">
+                <div className="text-xs text-[var(--hg-text-muted)] tabular-nums">
                   {loc.lat.toFixed(3)}, {loc.lng.toFixed(3)} &middot; {loc.region || 'TN'}
                 </div>
               </div>
@@ -407,10 +419,10 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
                   type="button"
                   disabled={busyId === loc.locationId}
                   onClick={() => toggleLocationEnabled(loc)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                  className={`min-h-[38px] px-3 rounded-[8px] text-xs font-bold border cursor-pointer transition ${
                     loc.enabled
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
-                      : 'bg-stone-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border-stone-300 dark:border-stone-700'
+                      ? 'bg-emerald-50 text-emerald-900 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800'
+                      : 'bg-[var(--hg-surface)] text-[var(--hg-text-muted)] border-[var(--hg-border)]'
                   }`}
                 >
                   {loc.enabled ? 'Enabled' : 'Disabled'}
@@ -420,9 +432,10 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
                     type="button"
                     onClick={() => handleDeleteLocation(loc.locationId)}
                     title="Remove location"
-                    className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 transition cursor-pointer"
+                    aria-label={`Remove ${loc.name}`}
+                    className="min-h-[38px] min-w-[38px] rounded-[8px] text-[var(--hg-text-muted)] hover:text-[#B91C1C] flex items-center justify-center transition cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 )}
               </div>
@@ -430,29 +443,32 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
           ))}
         </div>
 
-        <form onSubmit={handleAddLocation} className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2 border-t border-stone-200 dark:border-stone-800">
+        <form
+          onSubmit={handleAddLocation}
+          className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 pt-3 border-t border-[var(--hg-border)]"
+        >
           <input
             type="text"
             placeholder="Location name (e.g. Ambattur)"
             value={newLocName}
             onChange={(e) => setNewLocName(e.target.value)}
-            className="sm:col-span-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs"
+            className="sm:col-span-2 min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm text-[var(--hg-text)]"
           />
           <input
             type="text"
             placeholder="Region (e.g. Chennai)"
             value={newLocRegion}
             onChange={(e) => setNewLocRegion(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs"
+            className="min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm text-[var(--hg-text)]"
           />
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
             <input
               type="number"
               step="0.0001"
               placeholder="Lat"
               value={newLocLat}
               onChange={(e) => setNewLocLat(e.target.value)}
-              className="px-2.5 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs"
+              className="min-h-[46px] px-3 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm tabular-nums text-[var(--hg-text)]"
             />
             <input
               type="number"
@@ -460,60 +476,61 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
               placeholder="Lng"
               value={newLocLng}
               onChange={(e) => setNewLocLng(e.target.value)}
-              className="px-2.5 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 text-xs"
+              className="min-h-[46px] px-3 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm tabular-nums text-[var(--hg-text)]"
             />
           </div>
           <button
             type="submit"
             disabled={busyId === 'add-loc'}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-orange-600 dark:hover:bg-orange-700 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[46px] px-4 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-xs font-extrabold cursor-pointer transition"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Add Location</span>
           </button>
         </form>
-      </section>
+      </Card>
 
       {/* 3. Subscribed Recipients & Consent Management */}
-      <section className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="text-sm sm:text-base font-black text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-emerald-500" />
-              Recipients &amp; Consent Management ({displayedRecipients.length})
-            </h4>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              Supports multiple phone numbers per location, multi-location subscriptions, channel preferences, and opt-in consent enforcement.
-            </p>
-          </div>
+      <Card as="section" className="space-y-5">
+        <div>
+          <h4 className="text-base font-extrabold text-[var(--hg-text)] flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#15803D] dark:text-emerald-400" aria-hidden="true" />
+            <span>Recipients &amp; Consent Management ({displayedRecipients.length})</span>
+          </h4>
+          <p className="text-xs text-[var(--hg-text-muted)] mt-0.5">
+            Supports multiple phone numbers per location, multi-location subscriptions, channel preferences, and opt-in consent enforcement.
+          </p>
         </div>
 
         {/* Add Recipient Form */}
-        <form onSubmit={handleAddRecipient} className="p-3.5 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 space-y-3">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-stone-600 dark:text-stone-300 flex items-center gap-1.5">
-            <UserPlus className="w-3.5 h-3.5 text-orange-500" />
-            Add / Enroll Alert Recipient
+        <form
+          onSubmit={handleAddRecipient}
+          className="p-4 rounded-[12px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] space-y-3.5"
+        >
+          <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--hg-text-secondary)] flex items-center gap-1.5">
+            <UserPlus className="w-4 h-4 text-[#D95D39]" aria-hidden="true" />
+            <span>Enroll Alert Recipient</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               type="text"
               placeholder="Recipient Name or Crew Role"
               value={recName}
               onChange={(e) => setRecName(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs"
+              className="min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface)] border border-[var(--hg-border)] text-sm text-[var(--hg-text)]"
             />
             <input
               type="tel"
               placeholder="Phone (+9198400xxxxx)"
               value={recPhone}
               onChange={(e) => setRecPhone(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs"
+              className="min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface)] border border-[var(--hg-border)] text-sm font-mono text-[var(--hg-text)]"
             />
             <select
               value={recMinRisk}
               onChange={(e) => setRecMinRisk(e.target.value as 'moderate' | 'high' | 'extreme')}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs font-semibold"
+              className="min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface)] border border-[var(--hg-border)] text-sm font-bold text-[var(--hg-text)]"
             >
               <option value="moderate">Notify at MODERATE+</option>
               <option value="high">Notify at HIGH+</option>
@@ -522,8 +539,8 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[11px] font-bold text-stone-500 block">
-              Subscribed Locations (multi-location):
+            <span className="text-xs font-bold text-[var(--hg-text-muted)] block">
+              Subscribed Locations:
             </span>
             <div className="flex flex-wrap gap-1.5">
               {locations.map((loc) => {
@@ -533,10 +550,10 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
                     key={loc.locationId}
                     type="button"
                     onClick={() => handleToggleRecipientLoc(loc.locationId)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                    className={`min-h-[38px] px-3 rounded-[8px] text-xs font-bold border cursor-pointer transition ${
                       selected
-                        ? 'bg-orange-600 text-white border-orange-500'
-                        : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-400 border-stone-200 dark:border-stone-800'
+                        ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] border-[var(--hg-action-bg)]'
+                        : 'bg-[var(--hg-surface)] text-[var(--hg-text-secondary)] border-[var(--hg-border)]'
                     }`}
                   >
                     {loc.name}
@@ -546,29 +563,32 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex flex-wrap items-center gap-4 text-xs">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--hg-border)]">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--hg-text-secondary)]">
+              <label className="inline-flex items-center gap-2 cursor-pointer min-h-[36px]">
                 <input
                   type="checkbox"
                   checked={recPush}
                   onChange={(e) => setRecPush(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--hg-action-bg)]"
                 />
                 <span>Push Alerts</span>
               </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <label className="inline-flex items-center gap-2 cursor-pointer min-h-[36px]">
                 <input
                   type="checkbox"
                   checked={recSms}
                   onChange={(e) => setRecSms(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--hg-action-bg)]"
                 />
                 <span>SMS Alerts</span>
               </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-emerald-700 dark:text-emerald-400">
+              <label className="inline-flex items-center gap-2 cursor-pointer min-h-[36px] font-bold text-[#15803D] dark:text-emerald-400">
                 <input
                   type="checkbox"
                   checked={recConsent}
                   onChange={(e) => setRecConsent(e.target.checked)}
+                  className="h-4 w-4 accent-[#15803D]"
                 />
                 <span>Explicit Opt-in Consent Granted</span>
               </label>
@@ -577,7 +597,7 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
             <button
               type="submit"
               disabled={busyId === 'add-rec'}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition"
+              className="min-h-[46px] px-5 rounded-[10px] bg-[#15803D] hover:bg-[#166534] text-white text-xs font-extrabold cursor-pointer transition"
             >
               Save Subscriber
             </button>
@@ -585,80 +605,82 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
         </form>
 
         {/* Recipients Table */}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto -mx-2 px-2">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-stone-50 dark:bg-stone-950/70 border-b border-stone-200 dark:border-stone-800 text-[11px] font-extrabold uppercase tracking-wider text-stone-500">
-                <th className="py-2.5 px-3">Recipient</th>
-                <th className="py-2.5 px-3">Phone</th>
-                <th className="py-2.5 px-3">Locations</th>
-                <th className="py-2.5 px-3">Channels &amp; Min Risk</th>
-                <th className="py-2.5 px-3">Consent</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+              <tr className="bg-[var(--hg-surface-muted)] border-b border-[var(--hg-border)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--hg-text-muted)]">
+                <th className="py-3 px-3">Recipient</th>
+                <th className="py-3 px-3">Phone</th>
+                <th className="py-3 px-3">Locations</th>
+                <th className="py-3 px-3">Channels &amp; Min Risk</th>
+                <th className="py-3 px-3">Consent</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-200/70 dark:divide-stone-800">
+            <tbody className="divide-y divide-[var(--hg-border)]">
               {displayedRecipients.map((rec) => (
-                <tr key={rec.id} className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40">
-                  <td className="py-2.5 px-3 font-bold text-stone-900 dark:text-stone-100">
-                    {rec.name}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono text-stone-600 dark:text-stone-300 tabular-nums">
+                <tr key={rec.id} className="hover:bg-[var(--hg-surface-muted)]/60 transition-colors">
+                  <td className="py-3 px-3 font-extrabold text-[var(--hg-text)]">{rec.name}</td>
+                  <td className="py-3 px-3 font-mono text-[var(--hg-text-secondary)] tabular-nums">
                     <span className="inline-flex items-center gap-1">
-                      <Phone className="w-3 h-3 text-stone-400" />
+                      <Phone className="w-3 h-3 text-[var(--hg-text-muted)]" aria-hidden="true" />
                       {rec.phone || 'Push-only'}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3 text-stone-700 dark:text-stone-300">
+                  <td className="py-3 px-3 text-[var(--hg-text-secondary)]">
                     {rec.locationIds.join(', ')}
                   </td>
-                  <td className="py-2.5 px-3">
-                    <span className="font-semibold">
+                  <td className="py-3 px-3 text-[var(--hg-text)]">
+                    <span className="font-bold">
                       {[rec.pushEnabled ? 'Push' : null, rec.smsEnabled ? 'SMS' : null]
                         .filter(Boolean)
                         .join(' + ') || 'None'}
                     </span>
-                    <span className="text-stone-500"> &middot; {rec.minRiskLevel.toUpperCase()}+</span>
+                    <span className="text-[var(--hg-text-muted)]">
+                      {' '}
+                      &middot; {rec.minRiskLevel.toUpperCase()}+
+                    </span>
                   </td>
-                  <td className="py-2.5 px-3">
+                  <td className="py-3 px-3">
                     <button
                       type="button"
                       disabled={busyId === rec.id}
                       onClick={() => handleToggleRecipientConsent(rec)}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                      className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-full text-[11px] font-bold border cursor-pointer ${
                         rec.consentGranted
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                          ? 'bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800'
+                          : 'bg-red-50 text-red-900 border-red-200 dark:bg-red-950/50 dark:text-red-200 dark:border-red-800'
                       }`}
                     >
-                      <ShieldCheck className="w-3 h-3" />
+                      <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                       {rec.consentGranted ? 'Opted In' : 'Opted Out'}
                     </button>
                   </td>
-                  <td className="py-2.5 px-3">
+                  <td className="py-3 px-3">
                     <button
                       type="button"
                       disabled={busyId === rec.id}
                       onClick={() => handleToggleRecipientActive(rec)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                      className={`min-h-[34px] px-2.5 rounded-full text-[11px] font-bold border cursor-pointer ${
                         rec.active
-                          ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30'
-                          : 'bg-stone-200 dark:bg-stone-800 text-stone-500 border-stone-300 dark:border-stone-700'
+                          ? 'bg-sky-50 text-sky-900 border-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800'
+                          : 'bg-[var(--hg-surface-muted)] text-[var(--hg-text-muted)] border-[var(--hg-border)]'
                       }`}
                     >
                       {rec.active ? 'Active' : 'Inactive'}
                     </button>
                   </td>
-                  <td className="py-2.5 px-3 text-right">
+                  <td className="py-3 px-3 text-right">
                     {isAdmin && (
                       <button
                         type="button"
                         onClick={() => handleDeleteRecipient(rec.id)}
-                        className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 cursor-pointer"
+                        className="min-h-[38px] min-w-[38px] rounded-[8px] text-[var(--hg-text-muted)] hover:text-[#B91C1C] inline-flex items-center justify-center cursor-pointer"
                         title="Delete subscriber"
+                        aria-label={`Delete ${rec.name}`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </td>
@@ -667,7 +689,7 @@ export const LocationsAndRecipientsManager: React.FC<Props> = ({
             </tbody>
           </table>
         </div>
-      </section>
+      </Card>
     </div>
   );
 };

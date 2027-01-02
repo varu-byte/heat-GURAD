@@ -662,9 +662,9 @@ app.get('/api/zones/:id', async (req: Request, res: Response) => {
 });
 
 // 3. POST /api/sensor: ESP32 + DHT22 endpoint
-// Format: { sensor_id, temp, humidity, timestamp }
+// Format: { sensor_id, temp, humidity, timestamp?, zone_id? }
 app.post('/api/sensor', (req: Request, res: Response) => {
-  const { sensor_id, temp, humidity, timestamp } = req.body;
+  const { sensor_id, temp, humidity, timestamp, zone_id } = req.body;
 
   if (!sensor_id || temp === undefined || humidity === undefined) {
     return res.status(400).json({
@@ -684,7 +684,14 @@ app.post('/api/sensor', (req: Request, res: Response) => {
 
   // Find or create sensor record
   let sensor = sensors.find((s) => s.id === sensor_id);
+  const requestedZone =
+    typeof zone_id === 'string' ? ZONES.find((z) => z.id === zone_id.trim()) : undefined;
+
   if (sensor) {
+    if (requestedZone) {
+      sensor.zone_id = requestedZone.id;
+      sensor.zone_name = requestedZone.name;
+    }
     sensor.last_reading_time = readingTime;
     sensor.last_temp = numericTemp;
     sensor.last_humidity = numericHum;
@@ -692,11 +699,12 @@ app.post('/api/sensor', (req: Request, res: Response) => {
     sensor.status = 'online';
     (sensor as any).is_live_ingested = true;
   } else {
-    // New sensor auto-registration default
+    // New sensor auto-registration (honors optional zone_id, falls back to koyambedu)
+    const assignedZone = requestedZone || ZONES.find((z) => z.id === 'koyambedu') || ZONES[0];
     sensor = {
       id: sensor_id,
-      zone_id: 'koyambedu', // default assign if unknown
-      zone_name: 'Koyambedu',
+      zone_id: assignedZone.id,
+      zone_name: assignedZone.name,
       name: `ESP32 Station ${sensor_id}`,
       location_desc: 'Field deployed unit',
       location_desc_ta: 'களத்தில் பொருத்தப்பட்ட சாதனம்',
@@ -840,6 +848,24 @@ app.get('/chennai-heat-guard.zip', (_req: Request, res: Response) => {
   }
   res.download(zipPath, 'chennai-heat-guard.zip');
 });
+
+// 16. GET /ChennaiHeatGuard.apk & /api/download/apk: Direct Android APK download
+const handleApkDownload = (_req: Request, res: Response) => {
+  const candidates = [
+    path.join(__dirname, 'public', 'ChennaiHeatGuard.apk'),
+    path.join(__dirname, 'android-app', 'ChennaiHeatGuard-debug.apk'),
+    path.join(__dirname, 'android-app', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'),
+  ];
+  const apkPath = candidates.find((p) => fs.existsSync(p));
+  if (!apkPath) {
+    return res.status(404).json({ error: 'Android APK file not found' });
+  }
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Cache-Control', 'no-cache');
+  return res.download(apkPath, 'ChennaiHeatGuard-v1.2.4.apk');
+};
+app.get('/ChennaiHeatGuard.apk', handleApkDownload);
+app.get('/api/download/apk', handleApkDownload);
 
 // ==========================================
 // AUTOMATIC ALERT ESCALATION SYSTEM ROUTES

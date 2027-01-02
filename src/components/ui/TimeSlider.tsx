@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, RotateCcw } from 'lucide-react';
 import { Language } from '../../types';
+import { formatHour12 } from '../../utils/heatIndex';
 
 export interface TimeSliderProps {
   selectedHour: number;
@@ -25,7 +26,7 @@ export const TimeSlider: React.FC<TimeSliderProps> = ({
 }) => {
   const clampedCurrent = Math.max(minHour, Math.min(maxHour, currentHour));
   const isNow = selectedHour === clampedCurrent;
-  const formattedHour = `${String(selectedHour).padStart(2, '0')}:00`;
+  const formattedHour = formatHour12(selectedHour);
 
   return (
     <div
@@ -58,7 +59,7 @@ export const TimeSlider: React.FC<TimeSliderProps> = ({
           className={`min-h-[38px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
             isNow
               ? 'bg-[var(--hg-surface-muted)] text-[var(--hg-text-muted)] cursor-default'
-              : 'bg-[#1B2340] text-white hover:bg-[#263159] dark:bg-amber-400 dark:text-[#1B2340]'
+              : 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)] hover:bg-[var(--hg-action-hover)]'
           }`}
         >
           <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -79,11 +80,11 @@ export const TimeSlider: React.FC<TimeSliderProps> = ({
           className="hg-slider"
         />
         <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--hg-text-muted)] tabular-nums">
-          <span>06:00</span>
-          <span>10:00</span>
-          <span>14:00</span>
-          <span>18:00</span>
-          <span>22:00</span>
+          <span>6 AM</span>
+          <span>10 AM</span>
+          <span>2 PM</span>
+          <span>6 PM</span>
+          <span>10 PM</span>
         </div>
       </div>
     </div>

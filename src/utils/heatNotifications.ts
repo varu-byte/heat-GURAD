@@ -116,3 +116,52 @@ export async function sendTestHeatNotification(params: {
       : `You will be notified whenever heat in ${locationName} rises to Moderate, High, or Extreme.`;
   return dispatchBrowserNotification(title, body, 'heat-rise-test');
 }
+
+export function buildEsp32TempIncreaseCopy(params: {
+  prevTemp: number;
+  nextTemp: number;
+  heatIndex: number;
+  humidity: number;
+  risk: RiskLevel;
+  lang: Language;
+}): { title: string; body: string } {
+  const { prevTemp, nextTemp, heatIndex, humidity, risk, lang } = params;
+  const delta = Math.max(0, Math.round((nextTemp - prevTemp) * 10) / 10);
+  const deltaStr = delta > 0 ? `+${delta.toFixed(1)}°C` : `${nextTemp.toFixed(1)}°C`;
+  const advice = getHeatAdvice(risk, heatIndex, lang);
+
+  if (lang === 'ta') {
+    const prefix =
+      risk === 'extreme'
+        ? 'ESP32 தீவிர வெப்ப அபாயம்'
+        : risk === 'high' || risk === 'moderate'
+          ? 'ESP32 வெப்பம் உயர்கிறது'
+          : 'ESP32 வெப்பநிலை அதிகரிப்பு';
+    const title = `${prefix} · ${deltaStr} (உணரப்படுவது ${heatIndex.toFixed(1)}°C)`;
+    const body = `வெப்பநிலை ${prevTemp.toFixed(1)}°C → ${nextTemp.toFixed(1)}°C (ஈரப்பதம் ${Math.round(humidity)}%). ${advice.advice}`;
+    return { title, body };
+  }
+
+  const prefix =
+    risk === 'extreme'
+      ? 'ESP32 Heat Danger'
+      : risk === 'high' || risk === 'moderate'
+        ? 'ESP32 Heat Caution'
+        : 'ESP32 Temp Rising';
+
+  const title = `${prefix} · ${deltaStr} (Feels like ${heatIndex.toFixed(1)}°C)`;
+  const body = `Sensor rose from ${prevTemp.toFixed(1)}°C to ${nextTemp.toFixed(1)}°C (Humidity ${Math.round(humidity)}%). ${advice.advice}`;
+  return { title, body };
+}
+
+export async function sendEsp32TempIncreaseNotification(params: {
+  prevTemp: number;
+  nextTemp: number;
+  heatIndex: number;
+  humidity: number;
+  risk: RiskLevel;
+  lang: Language;
+}): Promise<boolean> {
+  const { title, body } = buildEsp32TempIncreaseCopy(params);
+  return dispatchBrowserNotification(title, body, `esp32-temp-rise-${params.risk}`);
+}

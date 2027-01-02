@@ -22,7 +22,7 @@ import {
   getNextChennaiMiddaySunDate,
   toLocalDateTimeInputValue,
 } from '../../utils/sunPreview';
-import { getRiskRank } from '../../utils/heatIndex';
+import { formatClockTime, formatHour12, getRiskRank } from '../../utils/heatIndex';
 import { getRiskHexFromHeatIndex, getRiskToken } from '../../theme/tokens';
 import {
   BottomSheet,
@@ -744,8 +744,8 @@ export const WorkerMap: React.FC<Props> = ({
               </h2>
               <p className="text-xs text-[var(--hg-text-muted)]">
                 {lang === 'ta'
-                  ? `ஆபத்து வாரியாக · ${String(sliderHour).padStart(2, '0')}:00`
-                  : `Ranked by risk · ${String(sliderHour).padStart(2, '0')}:00`}
+                  ? `ஆபத்து வாரியாக · ${formatHour12(sliderHour)}`
+                  : `Ranked by risk · ${formatHour12(sliderHour)}`}
               </p>
             </div>
             <span
@@ -981,7 +981,7 @@ export const WorkerMap: React.FC<Props> = ({
               />
               {isAutoDaytimePreview && (
                 <p className="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
-                  Previewing 12:30 IST sun angle.
+                  Previewing 12:30 PM IST sun angle.
                 </p>
               )}
               <div className="flex flex-wrap gap-1">
@@ -992,7 +992,7 @@ export const WorkerMap: React.FC<Props> = ({
                     onClick={() => setPresetTime(preset)}
                     className="min-h-[32px] px-2 rounded-lg bg-[var(--hg-surface-muted)] text-[11px] font-bold text-[var(--hg-text)] cursor-pointer"
                   >
-                    {preset === 0 ? 'Now' : preset === 'noon' ? '12:30' : `+${preset / 60}h`}
+                    {preset === 0 ? 'Now' : preset === 'noon' ? '12:30 PM' : `+${preset / 60}h`}
                   </button>
                 ))}
               </div>
@@ -1040,7 +1040,7 @@ export const WorkerMap: React.FC<Props> = ({
             <BottomSheet
               open
               onClose={() => setShowUserLocationCard(false)}
-              subtitle={`${lang === 'ta' ? 'உங்கள் இருப்பிடம்' : 'Your location'} · 500 m · ${String(sliderHour).padStart(2, '0')}:00`}
+              subtitle={`${lang === 'ta' ? 'உங்கள் இருப்பிடம்' : 'Your location'} · 500 m · ${formatHour12(sliderHour)}`}
               title={`${userSnapshot.heatIndex}°C ${lang === 'ta' ? 'உணரப்படும் வெப்பம்' : 'Feels like'}`}
               headerBadge={<RiskBadge risk={userSnapshot.risk} lang={lang} compact />}
             >
@@ -1073,7 +1073,7 @@ export const WorkerMap: React.FC<Props> = ({
                 <div>
                   <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 mb-2">
                     <Clock className="w-4 h-4" strokeWidth={1.75} />
-                    <span>{lang === 'ta' ? 'பாதுகாப்பான வேலை நேரம்' : 'Safer hours (06:00–22:00)'}</span>
+                    <span>{lang === 'ta' ? 'பாதுகாப்பான வேலை நேரம்' : 'Safer hours (6 AM – 10 PM)'}</span>
                   </p>
                   <div className="flex flex-wrap gap-1.5 tabular-nums">
                     {userSaferHours.length > 0 ? (
@@ -1082,12 +1082,12 @@ export const WorkerMap: React.FC<Props> = ({
                           key={sh}
                           className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold"
                         >
-                          {sh}
+                          {formatClockTime(sh)}
                         </span>
                       ))
                     ) : (
                       <span className="text-sm text-[var(--hg-text-muted)]">
-                        {lang === 'ta' ? 'அதிகாலை 06:00–08:00 மட்டும்' : 'Early morning only'}
+                        {lang === 'ta' ? 'அதிகாலை 6 AM – 8 AM மட்டும்' : 'Early morning only'}
                       </span>
                     )}
                   </div>
@@ -1116,7 +1116,7 @@ export const WorkerMap: React.FC<Props> = ({
             <BottomSheet
               open
               onClose={() => setSelectedZoneInfo(null)}
-              subtitle={`Ward ${selectedZoneInfo.ward_no} · ${String(sliderHour).padStart(2, '0')}:00`}
+              subtitle={`Ward ${selectedZoneInfo.ward_no} · ${formatHour12(sliderHour)}`}
               title={lang === 'ta' ? selectedZoneInfo.name_ta : selectedZoneInfo.name}
               headerBadge={<RiskBadge risk={activeZoneSheetSnap.risk} lang={lang} compact />}
             >
@@ -1155,12 +1155,12 @@ export const WorkerMap: React.FC<Props> = ({
                           key={sh}
                           className="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold"
                         >
-                          {sh}
+                          {formatClockTime(sh)}
                         </span>
                       ))
                     ) : (
                       <span className="text-sm text-[var(--hg-text-muted)]">
-                        {lang === 'ta' ? 'அதிகாலை 06:00–08:30 மட்டும்' : 'Early morning only'}
+                        {lang === 'ta' ? 'அதிகாலை 6 AM – 8:30 AM மட்டும்' : 'Early morning only'}
                       </span>
                     )}
                   </div>

@@ -617,7 +617,7 @@ export const WorkerCoolRoute: React.FC<Props> = ({
                       onClick={() => setPresetDeparture(preset)}
                       className="min-h-[44px] px-3 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-xs font-bold text-[var(--hg-text)] cursor-pointer hover:bg-[var(--hg-border)] transition"
                     >
-                      {preset === 0 ? 'Now' : preset === 'noon' ? '12:30 Sun' : `+${preset / 60}h`}
+                      {preset === 0 ? 'Now' : preset === 'noon' ? '12:30 PM Sun' : `+${preset / 60}h`}
                     </button>
                   ))}
                 </div>

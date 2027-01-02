@@ -1,4 +1,4 @@
-import { ZoneDetail, ReliefPoint, HeatAlert } from '../types';
+import { ZoneDetail, ReliefPoint, HeatAlert, SensorDevice } from '../types';
 import staticReliefPoints from '../../data/relief-points.json';
 
 const STORAGE_KEY_ZONES = 'chennai_heat_guard_zones';
@@ -149,4 +149,40 @@ export async function fetchAlerts(): Promise<HeatAlert[]> {
     } catch (e) {}
     return [];
   }
+}
+
+export async function fetchSensors(): Promise<SensorDevice[]> {
+  const res = await fetchWithTimeout('/api/sensors', {
+    headers: { Accept: 'application/json' },
+  });
+  return parseJsonResponse<SensorDevice[]>(res);
+}
+
+export async function postSensorReading(payload: {
+  sensor_id: string;
+  zone_id?: string;
+  temp: number;
+  humidity: number;
+}): Promise<{
+  status: string;
+  message: string;
+  reading: {
+    id: string;
+    zone_id: string;
+    time: string;
+    temp: number;
+    humidity: number;
+    heat_index: number;
+    source: 'sensor';
+    sensor_id: string;
+  };
+  heat_index: number;
+  risk: string;
+}> {
+  const res = await fetchWithTimeout('/api/sensor', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(res);
 }

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
+  BellOff,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -20,7 +22,13 @@ import {
 } from 'lucide-react';
 import { HourlyForecast, Language, ReliefPoint, ZoneDetail } from '../../types';
 import { TRANSLATIONS } from '../../utils/translations';
-import { getHeatAdvice } from '../../utils/heatIndex';
+import {
+  formatClockTime,
+  formatHour12,
+  getHeatAdvice,
+  predictStreetLevelHeatIndex,
+} from '../../utils/heatIndex';
+import { LiveSensorData } from '../../hooks/useLiveSensor';
 import { getRiskToken } from '../../theme/tokens';
 import { Card, HourlyCard, RiskBadge } from '../ui';
 import { RollingNumber } from '../ui/RollingNumber';
@@ -55,6 +63,13 @@ interface Props {
   onNavigateTab: (tab: 'map' | 'coolroute' | 'nearby' | 'alerts') => void;
   reliefPoints?: ReliefPoint[];
   todayBreakCount?: number;
+  liveSensor?: LiveSensorData;
+  preferEsp32?: boolean;
+  onTogglePreferEsp32?: () => void;
+  tempAlertsActive?: boolean;
+  tempAlertsPermission?: NotificationPermission | 'unsupported';
+  onEnableTempAlerts?: () => Promise<void> | void;
+  onToggleTempAlerts?: () => void;
 }
 
 function getChennaiMinutesPastHour(): number {
@@ -84,19 +99,20 @@ function buildCountdownChip(
   if (currentRisk === 'extreme' || currentRisk === 'high') {
     const safeHour = futureHours.find((h) => h.risk === 'low' || h.risk === 'moderate');
     if (safeHour) {
+      const safeLabel = formatHour12(safeHour.hour_num);
       return {
         tone: currentRisk === 'extreme' ? 'danger' : 'warn',
         text:
           lang === 'ta'
-            ? `${safeHour.hour} மணிக்கு மீண்டும் பாதுகாப்பாகும்`
-            : `Safe again at ${safeHour.hour}`,
+            ? `${safeLabel} மணிக்கு மீண்டும் பாதுகாப்பாகும்`
+            : `Safe again at ${safeLabel}`,
       };
     }
     return {
       tone: 'danger',
       text:
         lang === 'ta'
-          ? 'மாலை 18:00 வரை அதிக வெப்ப எச்சரிக்கை'
+          ? 'மாலை 6 PM வரை அதிக வெப்ப எச்சரிக்கை'
           : 'Elevated heat persists until evening',
     };
   }
@@ -107,12 +123,13 @@ function buildCountdownChip(
     const hrs = Math.floor(totalMins / 60);
     const mins = totalMins % 60;
     const dur = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+    const nextLabel = formatHour12(nextExtreme.hour_num);
     return {
       tone: 'danger',
       text:
         lang === 'ta'
-          ? `தீவிர வெப்பம் ${dur}-இல் தொடங்கும் (${nextExtreme.hour})`
-          : `Extreme heat starts in ${dur}`,
+          ? `தீவிர வெப்பம் ${dur}-இல் தொடங்கும் (${nextLabel})`
+          : `Extreme heat starts in ${dur} (${nextLabel})`,
     };
   }
 
@@ -122,12 +139,13 @@ function buildCountdownChip(
     const hrs = Math.floor(totalMins / 60);
     const mins = totalMins % 60;
     const dur = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+    const nextLabel = formatHour12(nextHigh.hour_num);
     return {
       tone: 'warn',
       text:
         lang === 'ta'
-          ? `அதிக வெப்பம் ${dur}-இல் தொடங்கும் (${nextHigh.hour})`
-          : `High heat starts in ${dur}`,
+          ? `அதிக வெப்பம் ${dur}-இல் தொடங்கும் (${nextLabel})`
+          : `High heat starts in ${dur} (${nextLabel})`,
     };
   }
 
@@ -142,8 +160,8 @@ function buildCountdownChip(
 
 function summarizeHourWindow(hours: string[], fallback: string): string {
   if (!hours.length) return fallback;
-  if (hours.length === 1) return hours[0];
-  return `${hours[0]} – ${hours[hours.length - 1]}`;
+  if (hours.length === 1) return formatClockTime(hours[0]);
+  return `${formatClockTime(hours[0])} – ${formatClockTime(hours[hours.length - 1])}`;
 }
 
 export const WorkerHome: React.FC<Props> = ({
@@ -158,6 +176,13 @@ export const WorkerHome: React.FC<Props> = ({
   onNavigateTab,
   reliefPoints = [],
   todayBreakCount = 0,
+  liveSensor,
+  preferEsp32 = true,
+  onTogglePreferEsp32,
+  tempAlertsActive = false,
+  tempAlertsPermission = 'default',
+  onEnableTempAlerts,
+  onToggleTempAlerts,
 }) => {
   const t = TRANSLATIONS[lang];
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
@@ -246,11 +271,22 @@ export const WorkerHome: React.FC<Props> = ({
     return currentZone?.avoid_hours || [];
   }, [usingUserLocation, activeHourlyReadings, currentZone]);
 
+  const hasLiveEsp32 = Boolean(
+    liveSensor?.isLive &&
+      liveSensor.temperature !== null &&
+      liveSensor.humidity !== null &&
+      liveSensor.heatIndex !== null &&
+      liveSensor.riskLevel !== null
+  );
+  const isUsingLiveEsp32 = Boolean(hasLiveEsp32 && preferEsp32 && selectedHour === null);
+
   const currentHourNum = getChennaiCurrentHour();
   const liveRisk =
-    usingUserLocation && locationWeather
-      ? locationWeather.risk
-      : currentZone?.current_reading?.risk || 'low';
+    hasLiveEsp32 && preferEsp32 && liveSensor?.riskLevel
+      ? liveSensor.riskLevel
+      : usingUserLocation && locationWeather
+        ? locationWeather.risk
+        : currentZone?.current_reading?.risk || 'low';
 
   const countdown = useMemo(
     () => buildCountdownChip(activeHourlyReadings, currentHourNum, liveRisk, lang),
@@ -309,15 +345,75 @@ export const WorkerHome: React.FC<Props> = ({
       ? activeHourlyReadings.find((h) => h.hour_num === selectedHour) || null
       : null;
 
-  const displayHI = activeTimelineItem ? activeTimelineItem.heat_index : reading.heat_index;
-  const displayTemp = activeTimelineItem ? activeTimelineItem.temp : reading.temp;
-  const displayHum = activeTimelineItem ? activeTimelineItem.humidity : reading.humidity;
+  const openMeteoHI = Number.isFinite(reading.heat_index) ? reading.heat_index : 0;
+  const openMeteoTemp = Number.isFinite(reading.temp) ? reading.temp : 0;
+  const openMeteoHum = Number.isFinite(reading.humidity) ? reading.humidity : 0;
+
+  const displayHI = activeTimelineItem
+    ? Number.isFinite(activeTimelineItem.heat_index)
+      ? activeTimelineItem.heat_index
+      : openMeteoHI
+    : isUsingLiveEsp32
+      ? liveSensor!.heatIndex!
+      : openMeteoHI;
+  const displayTemp = activeTimelineItem
+    ? Number.isFinite(activeTimelineItem.temp)
+      ? activeTimelineItem.temp
+      : openMeteoTemp
+    : isUsingLiveEsp32
+      ? liveSensor!.temperature!
+      : openMeteoTemp;
+  const displayHum = activeTimelineItem
+    ? Number.isFinite(activeTimelineItem.humidity)
+      ? activeTimelineItem.humidity
+      : openMeteoHum
+    : isUsingLiveEsp32
+      ? liveSensor!.humidity!
+      : openMeteoHum;
   const rawPredHI = activeTimelineItem
     ? activeTimelineItem.predicted_heat_index
-    : reading.predicted_heat_index ?? activeHourlyReadings[0]?.predicted_heat_index;
+    : isUsingLiveEsp32
+      ? predictStreetLevelHeatIndex(
+          displayHI,
+          currentHourNum,
+          currentZone.tree_cover_pct,
+          currentZone.built_up_pct
+        )
+      : reading.predicted_heat_index ?? activeHourlyReadings[0]?.predicted_heat_index;
   const displayPredHI =
     typeof rawPredHI === 'number' && Number.isFinite(rawPredHI) ? rawPredHI : displayHI;
-  const displayRisk = activeTimelineItem ? activeTimelineItem.risk : reading.risk;
+  const displayRisk = activeTimelineItem
+    ? activeTimelineItem.risk
+    : isUsingLiveEsp32
+      ? liveSensor!.riskLevel!
+      : reading.risk;
+
+  const esp32DeltaC =
+    isUsingLiveEsp32 && Number.isFinite(reading.heat_index)
+      ? Math.round((liveSensor!.heatIndex! - reading.heat_index) * 10) / 10
+      : null;
+
+  const esp32ComparisonNote =
+    esp32DeltaC === null
+      ? null
+      : esp32DeltaC > 0.1
+        ? lang === 'ta'
+          ? `Open-Meteo விட +${esp32DeltaC.toFixed(1)}°C அதிகம்`
+          : `+${esp32DeltaC.toFixed(1)}°C hotter than Open-Meteo`
+        : esp32DeltaC < -0.1
+          ? lang === 'ta'
+            ? `Open-Meteo விட ${Math.abs(esp32DeltaC).toFixed(1)}°C குறைவு`
+            : `${Math.abs(esp32DeltaC).toFixed(1)}°C cooler than Open-Meteo`
+          : lang === 'ta'
+            ? 'Open-Meteo அளவிற்குச் சமம்'
+            : 'Matches Open-Meteo baseline';
+
+  const liveUpdatedStr = liveSensor?.updatedAt
+    ? liveSensor.updatedAt.toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : null;
 
   const heroToken = getRiskToken(displayRisk);
   const advice = getHeatAdvice(displayRisk, displayHI, lang);
@@ -332,7 +428,7 @@ export const WorkerHome: React.FC<Props> = ({
 
   const safeWindowSummary = summarizeHourWindow(
     activeSaferHours,
-    lang === 'ta' ? '06:00 – 08:30' : 'Before 09:00'
+    lang === 'ta' ? '6 AM – 8:30 AM' : 'Before 9 AM'
   );
 
   const isUrgentHeat = displayRisk === 'high' || displayRisk === 'extreme';
@@ -373,8 +469,8 @@ export const WorkerHome: React.FC<Props> = ({
                 <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>
                   {lang === 'ta'
-                    ? `${activeTimelineItem.hour} முன்னறிவிப்பு`
-                    : `Previewing ${activeTimelineItem.hour}`}
+                    ? `${formatHour12(activeTimelineItem.hour_num)} முன்னறிவிப்பு`
+                    : `Previewing ${formatHour12(activeTimelineItem.hour_num)}`}
                 </span>
               </span>
             ) : countdown ? (
@@ -465,6 +561,118 @@ export const WorkerHome: React.FC<Props> = ({
               </button>
             </div>
           )}
+
+          {/* Hybrid Telemetry Source Status & Priority Toggle (ESP32 Firestore <-> Open-Meteo) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              {isUsingLiveEsp32 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-xs font-extrabold text-emerald-900 dark:text-emerald-200">
+                  <span
+                    className="h-2 w-2 rounded-full bg-[#15803D] dark:bg-emerald-400 animate-pulse shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{lang === 'ta' ? 'நேரடி: ESP32 சென்சார்' : 'Live: ESP32 Sensor'}</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 dark:border-sky-700/80 bg-sky-50 dark:bg-sky-950/60 px-2.5 py-1 text-xs font-extrabold text-sky-900 dark:text-sky-200">
+                  <span
+                    className="h-2 w-2 rounded-full bg-[#0369A1] dark:bg-sky-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{lang === 'ta' ? 'நேரடி: Open-Meteo' : 'Live: Open-Meteo'}</span>
+                </span>
+              )}
+
+              {esp32ComparisonNote && (
+                <span className="text-xs font-semibold text-[var(--hg-text-secondary)] tabular-nums">
+                  {esp32ComparisonNote}
+                </span>
+              )}
+
+              {isUsingLiveEsp32 && liveUpdatedStr && (
+                <span className="text-[11px] font-semibold text-[var(--hg-text-muted)] tabular-nums">
+                  · {liveUpdatedStr}
+                </span>
+              )}
+            </div>
+
+            {hasLiveEsp32 && onTogglePreferEsp32 && selectedHour === null && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {tempAlertsPermission !== 'unsupported' &&
+                  (tempAlertsPermission === 'granted' ? (
+                    <button
+                      type="button"
+                      onClick={onToggleTempAlerts}
+                      aria-pressed={tempAlertsActive}
+                      className={`min-h-[34px] px-2.5 rounded-full border text-[11px] font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                        tempAlertsActive
+                          ? 'border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200'
+                          : 'border-[var(--hg-border)] bg-[var(--hg-surface-muted)] text-[var(--hg-text-secondary)]'
+                      }`}
+                    >
+                      {tempAlertsActive ? (
+                        <Bell className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <BellOff className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      )}
+                      <span>
+                        {tempAlertsActive
+                          ? lang === 'ta'
+                            ? 'அறிவிப்பு ON'
+                            : 'Temp Alerts ON'
+                          : lang === 'ta'
+                            ? 'அறிவிப்பு OFF'
+                            : 'Alerts Paused'}
+                      </span>
+                    </button>
+                  ) : tempAlertsPermission === 'default' && onEnableTempAlerts ? (
+                    <button
+                      type="button"
+                      onClick={onEnableTempAlerts}
+                      className="min-h-[34px] px-2.5 rounded-full border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/50 text-amber-950 dark:text-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition cursor-pointer"
+                    >
+                      <Bell className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      <span>{lang === 'ta' ? 'வெப்ப அறிவிப்பை இயக்கு' : 'Enable Temp Alerts'}</span>
+                    </button>
+                  ) : null)}
+
+                <div
+                  role="group"
+                  aria-label={lang === 'ta' ? 'தரவு மூலத்தை மாற்றுக' : 'Switch live data source'}
+                  className="inline-flex items-center rounded-full border border-[var(--hg-border)] bg-[var(--hg-surface-muted)] p-0.5 shrink-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!preferEsp32) onTogglePreferEsp32();
+                    }}
+                    aria-pressed={preferEsp32}
+                    className={`min-h-[32px] px-2.5 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
+                      preferEsp32
+                        ? 'bg-[#15803D] text-white shadow-xs'
+                        : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
+                    }`}
+                  >
+                    ESP32
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (preferEsp32) onTogglePreferEsp32();
+                    }}
+                    aria-pressed={!preferEsp32}
+                    className={`min-h-[32px] px-2.5 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
+                      !preferEsp32
+                        ? 'bg-[#0369A1] text-white shadow-xs'
+                        : 'text-[var(--hg-text-secondary)] hover:text-[var(--hg-text)]'
+                    }`}
+                  >
+                    Open-Meteo
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Asymmetric Daylight Readout (Left) + Signature Sun-Arc (Right) */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-6 items-stretch">
@@ -714,12 +922,12 @@ export const WorkerHome: React.FC<Props> = ({
                         key={sh}
                         className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#15803D] text-white text-xs font-bold tabular-nums"
                       >
-                        {sh}
+                        {formatClockTime(sh)}
                       </span>
                     ))
                   ) : (
                     <span className="text-sm text-emerald-900/80 dark:text-emerald-200/80">
-                      {lang === 'ta' ? 'அதிகாலை 06:00 – 08:30 மட்டுமே' : 'Early morning (before 09:00) only'}
+                      {lang === 'ta' ? 'அதிகாலை 6 AM – 8:30 AM மட்டுமே' : 'Early morning (before 9 AM) only'}
                     </span>
                   )}
                 </div>
@@ -737,12 +945,12 @@ export const WorkerHome: React.FC<Props> = ({
                         key={ah}
                         className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#B91C1C] text-white text-xs font-bold tabular-nums"
                       >
-                        {ah}
+                        {formatClockTime(ah)}
                       </span>
                     ))
                   ) : (
                     <span className="text-sm font-semibold text-red-900/80 dark:text-red-200/80">
-                      11:30 – 15:30 ({lang === 'ta' ? 'உச்ச வெயில்' : 'Peak sun'})
+                      11:30 AM – 3:30 PM ({lang === 'ta' ? 'உச்ச வெயில்' : 'Peak sun'})
                     </span>
                   )}
                 </div>

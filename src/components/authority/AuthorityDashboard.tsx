@@ -4,9 +4,11 @@ import {
   Building,
   ChevronDown,
   Clock,
+  Download,
   Info,
   LogOut,
   Map as MapIcon,
+  Radio,
   ShieldCheck,
   Sliders,
   Users,
@@ -26,6 +28,8 @@ import { HotspotMap, AuthorityHotspotArea } from './HotspotMap';
 import { AlertEscalationCenter } from './AlertEscalationCenter';
 import { LocationsAndRecipientsManager } from './LocationsAndRecipientsManager';
 import { EscalationSettingsPanel } from './EscalationSettingsPanel';
+import { SensorFleetPanel } from './SensorFleetPanel';
+import { fetchSensors } from '../../services/api';
 import {
   EscalationOverviewResponse,
   fetchEscalationOverview,
@@ -37,7 +41,7 @@ import {
   subscribeAuth,
 } from '../../services/firebase';
 
-type AuthorityTab = 'escalation' | 'hotspots' | 'locations' | 'settings';
+type AuthorityTab = 'escalation' | 'sensors' | 'hotspots' | 'locations' | 'settings';
 
 interface AreaMetadata {
   id: string;
@@ -90,6 +94,7 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
   const reliefPoints = staticReliefPoints as ReliefPoint[];
   const [activeTab, setActiveTab] = useState<AuthorityTab>('escalation');
   const [showAllWardsTable, setShowAllWardsTable] = useState<boolean>(false);
+  const [onlineSensorsCount, setOnlineSensorsCount] = useState<number>(0);
 
   // Hotspots & Priority Table states (Read-Only Open-Meteo + static relief points)
   const [areas, setAreas] = useState<AuthorityHotspotArea[]>([]);
@@ -105,8 +110,12 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
 
   const loadEscalationData = useCallback(async () => {
     try {
-      const data = await fetchEscalationOverview();
+      const [data, sensorList] = await Promise.all([
+        fetchEscalationOverview(),
+        fetchSensors().catch(() => []),
+      ]);
       setOverview(data);
+      setOnlineSensorsCount(sensorList.filter((s) => s.status === 'online').length);
       setOverviewError(null);
     } catch (err: any) {
       setOverviewError(err?.message || 'Unable to connect to escalation engine.');
@@ -313,7 +322,7 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
           }`}
         >
           <BellRing className="w-4 h-4" />
-          <span>Alert Escalation Center</span>
+          <span>{lang === 'ta' ? 'எச்சரிக்கை மையம்' : 'Alert Escalation'}</span>
           {activeAlertsCount > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-[#B91C1C] text-white text-xs font-extrabold tabular-nums">
               {activeAlertsCount}
@@ -323,28 +332,20 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
 
         <button
           type="button"
-          onClick={() => setActiveTab('locations')}
+          onClick={() => setActiveTab('sensors')}
           className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
-            activeTab === 'locations'
+            activeTab === 'sensors'
               ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
               : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
           }`}
         >
-          <Users className="w-4 h-4" />
-          <span>Locations &amp; Recipients</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('settings')}
-          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
-            activeTab === 'settings'
-              ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
-              : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
-          }`}
-        >
-          <Sliders className="w-4 h-4" />
-          <span>Admin Controls</span>
+          <Radio className="w-4 h-4" />
+          <span>{lang === 'ta' ? 'ESP32 சென்சார்கள்' : 'ESP32 Sensors'}</span>
+          {onlineSensorsCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-[#15803D] text-white text-xs font-extrabold tabular-nums">
+              {onlineSensorsCount}
+            </span>
+          )}
         </button>
 
         <button
@@ -357,7 +358,33 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
           }`}
         >
           <MapIcon className="w-4 h-4" />
-          <span>Hotspots &amp; Priority Report (Read-Only)</span>
+          <span>{lang === 'ta' ? 'வெப்ப மையங்கள்' : 'Hotspots & Priority'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('locations')}
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
+            activeTab === 'locations'
+              ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
+              : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>{lang === 'ta' ? 'பகுதிகள் & பெறுநர்கள்' : 'Locations & Recipients'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          className={`inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[10px] text-sm font-bold transition cursor-pointer ${
+            activeTab === 'settings'
+              ? 'bg-[var(--hg-action-bg)] text-[var(--hg-action-text)]'
+              : 'text-[var(--hg-text-secondary)] hover:bg-[var(--hg-surface-muted)]'
+          }`}
+        >
+          <Sliders className="w-4 h-4" />
+          <span>{lang === 'ta' ? 'அமைப்புகள்' : 'Admin Controls'}</span>
         </button>
       </nav>
 
@@ -373,17 +400,22 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
             onSignInAdmin={handleSignInAdmin}
           />
         ) : overviewError ? (
-          <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-4 text-xs font-semibold text-rose-700 dark:text-rose-300">
+          <div className="rounded-[14px] bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 p-4 text-xs sm:text-sm font-semibold text-red-900 dark:text-red-200">
             {overviewError}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <div className="h-9 w-9 animate-spin rounded-full border-4 border-orange-500 border-t-transparent" />
-            <p className="text-xs font-bold text-stone-500">
+            <div className="h-9 w-9 animate-spin rounded-full border-4 border-[#D95D39] border-t-transparent" />
+            <p className="text-xs font-bold text-[var(--hg-text-muted)]">
               Loading Alert Escalation Center...
             </p>
           </div>
         )
+      )}
+
+      {/* TAB 2: LIVE ESP32 HARDWARE SENSORS */}
+      {activeTab === 'sensors' && (
+        <SensorFleetPanel lang={lang} onSensorUpdated={loadEscalationData} />
       )}
 
       {/* TAB 2: LOCATIONS & RECIPIENTS */}
@@ -616,8 +648,8 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
                     </div>
                     <p className="text-sm sm:text-base font-extrabold text-[var(--hg-text)]">
                       {lang === 'ta'
-                        ? 'வெப்ப அபாயம் தீவிரமாக (> 41°C) இருக்கும்போது, 12:00 – 16:00 மணி வரை கடினமான வெளிப்புற வேலைகளுக்கு ஓய்வு அளிக்கப் பரிந்துரைக்கப்படுகிறது.'
-                        : 'Recommended midday-rest window: 12:00–16:00 when heat index risk is extreme (> 41°C).'}
+                        ? 'வெப்ப அபாயம் தீவிரமாக (> 41°C) இருக்கும்போது, மதியம் 12 மணி – மாலை 4 மணி (12 PM – 4 PM) வரை கடினமான வெளிப்புற வேலைகளுக்கு ஓய்வு அளிக்கப் பரிந்துரைக்கப்படுகிறது.'
+                        : 'Recommended midday-rest window: 12 PM – 4 PM when heat index risk is extreme (> 41°C).'}
                     </p>
                     <p className="text-xs text-[var(--hg-text-secondary)] flex items-center gap-1.5">
                       <Info className="w-3.5 h-3.5 shrink-0" />
@@ -629,6 +661,15 @@ export const AuthorityDashboard: React.FC<Props> = ({ lang }) => {
                     </p>
                   </div>
                 </div>
+
+                <a
+                  href="/api/export/compliance.csv"
+                  download="chennai_heat_compliance_log.csv"
+                  className="inline-flex items-center justify-center gap-2 min-h-[46px] px-4 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-xs font-extrabold shrink-0 transition"
+                >
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{lang === 'ta' ? 'ஓய்வுப் பதிவேடு (CSV)' : 'Export Break Log CSV'}</span>
+                </a>
               </div>
             </section>
           </div>

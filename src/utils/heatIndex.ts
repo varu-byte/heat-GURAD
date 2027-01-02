@@ -49,6 +49,41 @@ export function calculateRothfuszHeatIndex(tempC: number, humidity: number): num
 export const heatIndex = calculateRothfuszHeatIndex;
 
 /**
+ * Formats an integer 24-hour clock value (0-23) into normal 12-hour AM/PM clock time
+ * (e.g. 6 -> "6 AM", 12 -> "12 PM", 14 -> "2 PM", 22 -> "10 PM").
+ */
+export function formatHour12(hour24: number): string {
+  const h = ((Math.trunc(hour24) % 24) + 24) % 24;
+  if (h === 0) return '12 AM';
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return '12 PM';
+  return `${h - 12} PM`;
+}
+
+/**
+ * Converts a 24-hour "HH:MM" string (e.g. "14:00", "13:30") to 12-hour clock time ("2 PM", "1:30 PM").
+ */
+export function formatClockTime(timeStr: string): string {
+  const trimmed = timeStr.trim();
+  const match = /^(\d{1,2}):(\d{2})$/.exec(trimmed);
+  if (!match) return trimmed;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) return trimmed;
+  const h = ((hour % 24) + 24) % 24;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return minute === 0 ? `${h12} ${suffix}` : `${h12}:${String(minute).padStart(2, '0')} ${suffix}`;
+}
+
+/**
+ * Replaces any 24-hour HH:MM timestamps inside a text range (e.g. "06:00–10:00") with 12-hour AM/PM time.
+ */
+export function formatClockText(text: string): string {
+  return text.replace(/\b(\d{1,2}):(\d{2})\b/g, (full) => formatClockTime(full));
+}
+
+/**
  * Categorize risk across 4 levels:
  * - low (Green): < 32°C
  * - moderate (Yellow): 32°C to < 36°C
@@ -157,9 +192,9 @@ export function getHeatAdvice(
     } else {
       return {
         title: 'தீவிர வெப்ப அபாயம் — கடுமையான வேலையை நிறுத்துக',
-        advice: 'வெப்பப் பக்கவாத அபாயம்! 12:00 முதல் 16:00 வரை கடுமையான வெளிப்புறப் பணிகளை நிறுத்தி நிழல் அல்லது குளிர் மையத்தில் ஓய்வெடுக்கவும்.',
+        advice: 'வெப்பப் பக்கவாத அபாயம்! மதியம் 12 முதல் மாலை 4 மணி வரை கடுமையான வெளிப்புறப் பணிகளை நிறுத்தி நிழல் அல்லது குளிர் மையத்தில் ஓய்வெடுக்கவும்.',
         actions: [
-          'பரிந்துரை: உச்ச வெயில் நேரத்தில் (12:00–16:00) கடுமையான வெளிப்புற வேலையை நிறுத்தவும்',
+          'பரிந்துரை: உச்ச வெயில் நேரத்தில் (12 PM – 4 PM) கடுமையான வெளிப்புற வேலையை நிறுத்தவும்',
           'உடனடியாக அருகிலுள்ள குளிர் மையம் அல்லது அம்மா குடிநீர் நிலையத்தை அடையவும்',
           'கழுத்து, முகம், மணிக்கட்டில் குளிர்ந்த நீர் தடவி, தண்ணீர், மோர் அல்லது ORS பருகவும்',
           'குழப்பம், வியர்வை நிற்றல் அல்லது மயக்கம் ஏற்பட்டால் உடனடியாக 108 அவசர சேவையை அழைக்கவும்',
@@ -202,9 +237,9 @@ export function getHeatAdvice(
   } else {
     return {
       title: 'Extreme Heat Danger — Pause Heavy Outdoor Work',
-      advice: 'Heat stroke danger. Pause heavy outdoor work between 12:00 and 16:00 and move to shade or a cooling shelter.',
+      advice: 'Heat stroke danger. Pause heavy outdoor work between 12 PM and 4 PM and move to shade or a cooling shelter.',
       actions: [
-        'Recommended: Pause heavy outdoor work during peak midday hours (12:00–16:00)',
+        'Recommended: Pause heavy outdoor work during peak midday hours (12 PM – 4 PM)',
         'Move to the nearest cooling shelter or Amma Kudineer water point',
         'Cool your neck, face, and wrists with water and drink cool water or ORS',
         'Call 108 immediately if someone feels confused, stops sweating, or faints',

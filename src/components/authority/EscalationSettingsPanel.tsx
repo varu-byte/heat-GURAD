@@ -12,6 +12,21 @@ interface Props {
   onRefresh: () => Promise<void>;
 }
 
+function formatUpdated12(iso?: string): string {
+  if (!iso) return 'Default';
+  try {
+    return new Date(iso).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  } catch {
+    return iso;
+  }
+}
+
 export const EscalationSettingsPanel: React.FC<Props> = ({
   settings,
   isAdmin,
@@ -70,18 +85,15 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-5 sm:p-6 space-y-6"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-200 dark:border-stone-800">
+    <form onSubmit={handleSubmit} className="hg-card p-5 sm:p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--hg-border)]">
         <div>
-          <h4 className="text-base font-black text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-orange-500" />
-            Admin Escalation Engine Controls
+          <h4 className="text-base font-extrabold text-[var(--hg-text)] flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-[#D95D39]" aria-hidden="true" />
+            <span>Admin Escalation Engine Controls</span>
           </h4>
-          <p className="text-xs text-stone-500 dark:text-stone-400">
-            Configure autonomous monitoring cadence, Heat Index thresholds, duplicate suppression cooldowns, and delivery channels.
+          <p className="text-xs sm:text-sm text-[var(--hg-text-muted)] mt-0.5">
+            Configure monitoring cadence, Heat Index thresholds, cooldowns, and delivery channels.
           </p>
         </div>
 
@@ -89,9 +101,9 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={onSignInAdmin}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-orange-600 text-white text-xs font-bold cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-[10px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-xs font-extrabold cursor-pointer self-start sm:self-auto transition"
           >
-            <Lock className="w-3.5 h-3.5" />
+            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Sign in as Admin to Edit</span>
           </button>
         )}
@@ -99,13 +111,14 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
 
       {statusMsg && (
         <div
-          className={`rounded-xl px-4 py-3 text-xs font-semibold border flex items-center gap-2 ${
+          role="status"
+          className={`rounded-[10px] px-4 py-3 text-xs sm:text-sm font-semibold border flex items-center gap-2 ${
             statusMsg.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300'
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+              : 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800 text-red-900 dark:text-red-200'
           }`}
         >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{statusMsg.text}</span>
         </div>
       )}
@@ -113,7 +126,7 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
       {/* Numeric Intervals & Thresholds */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
         <label className="space-y-1.5">
-          <span className="font-bold text-stone-700 dark:text-stone-300 block">
+          <span className="font-bold text-[var(--hg-text-secondary)] block">
             Monitoring Frequency (minutes)
           </span>
           <input
@@ -125,12 +138,12 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
             onChange={(e) =>
               setForm({ ...form, monitoringInterval: Number(e.target.value) || 15 })
             }
-            className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 font-bold tabular-nums"
+            className="w-full min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-extrabold tabular-nums text-[var(--hg-text)] disabled:opacity-60"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="font-bold text-stone-700 dark:text-stone-300 block">
+          <span className="font-bold text-[var(--hg-text-secondary)] block">
             Alert Cooldown Duration (minutes)
           </span>
           <input
@@ -142,12 +155,12 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
             onChange={(e) =>
               setForm({ ...form, cooldownMinutes: Number(e.target.value) || 0 })
             }
-            className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 font-bold tabular-nums"
+            className="w-full min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-extrabold tabular-nums text-[var(--hg-text)] disabled:opacity-60"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="font-bold text-stone-700 dark:text-stone-300 block">
+          <span className="font-bold text-[var(--hg-text-secondary)] block">
             Reminder Interval (minutes, 0 = off)
           </span>
           <input
@@ -159,12 +172,12 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
             onChange={(e) =>
               setForm({ ...form, reminderIntervalMinutes: Number(e.target.value) || 0 })
             }
-            className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 font-bold tabular-nums"
+            className="w-full min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-extrabold tabular-nums text-[var(--hg-text)] disabled:opacity-60"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="font-bold text-yellow-700 dark:text-yellow-400 block">
+          <span className="font-bold text-[#B45309] dark:text-amber-300 block">
             MODERATE Threshold (°C Heat Index)
           </span>
           <input
@@ -175,12 +188,12 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
             onChange={(e) =>
               setForm({ ...form, moderateThreshold: Number(e.target.value) || 32 })
             }
-            className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 font-bold tabular-nums"
+            className="w-full min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-extrabold tabular-nums text-[var(--hg-text)] disabled:opacity-60"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="font-bold text-orange-700 dark:text-orange-400 block">
+          <span className="font-bold text-[#C2410C] dark:text-orange-400 block">
             HIGH Threshold (°C Heat Index)
           </span>
           <input
@@ -191,12 +204,12 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
             onChange={(e) =>
               setForm({ ...form, highThreshold: Number(e.target.value) || 36 })
             }
-            className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 font-bold tabular-nums"
+            className="w-full min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-extrabold tabular-nums text-[var(--hg-text)] disabled:opacity-60"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="font-bold text-rose-700 dark:text-rose-400 block">
+          <span className="font-bold text-[#B91C1C] dark:text-red-400 block">
             EXTREME Threshold (°C Heat Index)
           </span>
           <input
@@ -207,12 +220,12 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
             onChange={(e) =>
               setForm({ ...form, extremeThreshold: Number(e.target.value) || 41 })
             }
-            className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 font-bold tabular-nums"
+            className="w-full min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-extrabold tabular-nums text-[var(--hg-text)] disabled:opacity-60"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="font-bold text-stone-700 dark:text-stone-300 block">
+          <span className="font-bold text-[var(--hg-text-secondary)] block">
             SMS Delivery Max Retries
           </span>
           <input
@@ -222,15 +235,18 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
             disabled={!isAdmin}
             value={form.maxRetries}
             onChange={(e) =>
-              setForm({ ...form, maxRetries: Math.min(5, Math.max(0, Number(e.target.value) || 0)) })
+              setForm({
+                ...form,
+                maxRetries: Math.min(5, Math.max(0, Number(e.target.value) || 0)),
+              })
             }
-            className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 font-bold tabular-nums"
+            className="w-full min-h-[46px] px-3.5 rounded-[10px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] text-sm font-extrabold tabular-nums text-[var(--hg-text)] disabled:opacity-60"
           />
         </label>
       </div>
 
       {/* Feature Toggles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-stone-200 dark:border-stone-800 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-4 border-t border-[var(--hg-border)] text-xs">
         {[
           {
             key: 'escalationEnabled' as const,
@@ -240,12 +256,12 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
           {
             key: 'pushEnabled' as const,
             label: 'Push Notifications (FCM)',
-            desc: 'Send browser push notifications on Moderate/High/Extreme',
+            desc: 'Send browser push notifications on Moderate / High / Extreme',
           },
           {
             key: 'smsEnabled' as const,
             label: 'Backend SMS Delivery',
-            desc: 'Send secure server-side SMS on High & Extreme to opted-in phones',
+            desc: 'Send server-side SMS on High & Extreme to opted-in phones',
           },
           {
             key: 'notifyOnModerate' as const,
@@ -260,38 +276,36 @@ export const EscalationSettingsPanel: React.FC<Props> = ({
         ].map((item) => (
           <label
             key={item.key}
-            className="p-3 rounded-xl bg-stone-50 dark:bg-stone-950 border border-stone-200 dark:border-stone-800 flex items-start gap-2.5 cursor-pointer"
+            className="p-3.5 rounded-[12px] bg-[var(--hg-surface-muted)] border border-[var(--hg-border)] flex items-start gap-2.5 cursor-pointer"
           >
             <input
               type="checkbox"
               disabled={!isAdmin}
               checked={Boolean(form[item.key])}
               onChange={(e) => setForm({ ...form, [item.key]: e.target.checked })}
-              className="mt-0.5"
+              className="mt-0.5 h-4 w-4 accent-[var(--hg-action-bg)]"
             />
             <div>
-              <span className="font-bold text-stone-900 dark:text-stone-100 block">
-                {item.label}
-              </span>
-              <span className="text-[11px] text-stone-500">{item.desc}</span>
+              <span className="font-extrabold text-[var(--hg-text)] block">{item.label}</span>
+              <span className="text-[11px] text-[var(--hg-text-muted)]">{item.desc}</span>
             </div>
           </label>
         ))}
       </div>
 
-      <div className="flex items-center justify-between pt-2 border-t border-stone-200 dark:border-stone-800">
-        <span className="text-[11px] text-stone-500">
-          Last updated: {settings.updatedAt ? new Date(settings.updatedAt).toLocaleString() : 'Default'}{' '}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--hg-border)]">
+        <span className="text-xs text-[var(--hg-text-muted)]">
+          Last updated: {formatUpdated12(settings.updatedAt)}{' '}
           {settings.updatedBy ? `by ${settings.updatedBy}` : ''}
         </span>
 
         <button
           type="submit"
           disabled={!isAdmin || saving}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-extrabold transition cursor-pointer disabled:opacity-40"
+          className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-[10px] bg-[#D95D39] hover:bg-[#B84726] text-white text-sm font-extrabold transition cursor-pointer disabled:opacity-40 shadow-xs"
         >
-          <Save className="w-3.5 h-3.5" />
-          <span>{saving ? 'Saving Settings...' : 'Save Escalation Controls'}</span>
+          <Save className="w-4 h-4" aria-hidden="true" />
+          <span>{saving ? 'Saving Controls...' : 'Save Escalation Controls'}</span>
         </button>
       </div>
     </form>

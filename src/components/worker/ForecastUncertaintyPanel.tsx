@@ -6,6 +6,7 @@ import {
   Language,
 } from '../../types';
 import { fetchExtendedForecast } from '../../services/intelligenceApi';
+import { formatClockText, formatClockTime } from '../../utils/heatIndex';
 import { Card, RiskBadge } from '../ui';
 import {
   AlertTriangle,
@@ -349,7 +350,7 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                       : 'Forecast Peak'}
                 </span>
                 <span className="text-sm font-extrabold text-[var(--hg-text)] break-words">
-                  {activeHour.dayLabel} · {activeHour.hourLabel}
+                  {activeHour.dayLabel} · {formatClockTime(activeHour.hourLabel)}
                 </span>
               </div>
 
@@ -626,7 +627,7 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                   onChange={(e) => setHoveredIdx(Number(e.target.value))}
                   aria-valuetext={
                     activeHour
-                      ? `${activeHour.dayLabel} ${activeHour.hourLabel}, ${activeHour.heatIndex}°C`
+                      ? `${activeHour.dayLabel} ${formatClockTime(activeHour.hourLabel)}, ${activeHour.heatIndex}°C`
                       : undefined
                   }
                   className="hg-slider flex-1"
@@ -683,13 +684,13 @@ export const ForecastUncertaintyPanel: React.FC<Props> = ({
                     <span className="font-bold text-emerald-700 dark:text-emerald-400">
                       {lang === 'ta' ? 'பாதுகாப்பு:' : 'Safer:'}
                     </span>{' '}
-                    {day.saferWindow}
+                    {formatClockText(day.saferWindow)}
                   </div>
                   <div className="break-words">
                     <span className="font-bold text-red-700 dark:text-red-400">
                       {lang === 'ta' ? 'அபாயம்:' : 'Risky:'}
                     </span>{' '}
-                    {day.riskyWindow}
+                    {formatClockText(day.riskyWindow)}
                   </div>
                 </div>
               </div>

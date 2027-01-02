@@ -34,6 +34,7 @@ export default defineConfig(() => {
           navigateFallbackDenylist: [
             /^\/api\//,
             /^\/chennai-heat-guard\.zip$/,
+            /^\/ChennaiHeatGuard\.apk$/,
             /^\/firebase-messaging-sw\.js$/,
           ],
           runtimeCaching: [

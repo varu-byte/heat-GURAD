@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Sun } from 'lucide-react';
 import { HourlyForecast, Language } from '../../types';
+import { formatHour12 } from '../../utils/heatIndex';
 import { getRiskHexFromHeatIndex } from '../../theme/tokens';
 
 interface SolarAlmanacArcProps {
@@ -173,7 +174,7 @@ export const SolarAlmanacArc: React.FC<SolarAlmanacArcProps> = ({
 
         <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
           <span className="text-[var(--hg-text)]">
-            {activeItem.hour} · {Math.round(activeItem.heat_index)}°C
+            {formatHour12(activeItem.hour_num)} · {Math.round(activeItem.heat_index)}°C
           </span>
           {selectedHour !== null && (
             <button
@@ -196,8 +197,8 @@ export const SolarAlmanacArc: React.FC<SolarAlmanacArcProps> = ({
         role="img"
         aria-label={
           lang === 'ta'
-            ? '06:00 முதல் 22:00 வரை சூரியப் பாதை மற்றும் வெப்பக் குறியீடு வளைவு. நேரத்தை மாற்ற இழுக்கவும்.'
-            : '06:00 to 22:00 interactive sun arc and hourly feels-like temperature curve. Drag to scrub.'
+            ? '6 AM முதல் 10 PM வரை சூரியப் பாதை மற்றும் வெப்பக் குறியீடு வளைவு. நேரத்தை மாற்ற இழுக்கவும்.'
+            : '6 AM to 10 PM interactive sun arc and hourly feels-like temperature curve. Drag to scrub.'
         }
         onPointerDown={(e) => {
           if (activePointerIdRef.current !== null) return;
@@ -259,7 +260,7 @@ export const SolarAlmanacArc: React.FC<SolarAlmanacArcProps> = ({
           fontWeight="700"
           fill="var(--hg-text-muted)"
         >
-          {lang === 'ta' ? 'உச்ச வெயில் 12–16' : 'Peak Sun 12–16'}
+          {lang === 'ta' ? 'உச்ச வெயில் 12–4 PM' : 'Peak Sun 12–4 PM'}
         </text>
 
         {/* Horizon baseline */}
@@ -366,7 +367,7 @@ export const SolarAlmanacArc: React.FC<SolarAlmanacArcProps> = ({
               fontWeight="700"
               fill="var(--hg-text-muted)"
             >
-              {`${String(hr).padStart(2, '0')}:00`}
+              {formatHour12(hr)}
             </text>
           );
         })}
@@ -391,7 +392,7 @@ export const SolarAlmanacArc: React.FC<SolarAlmanacArcProps> = ({
               onSelectHour(target.hour_num === currentHourNum ? null : target.hour_num);
             }
           }}
-          aria-valuetext={`${activeItem.hour}, ${Math.round(activeItem.heat_index)}°C`}
+          aria-valuetext={`${formatHour12(activeItem.hour_num)}, ${Math.round(activeItem.heat_index)}°C`}
           className="hg-slider flex-1"
         />
       </div>

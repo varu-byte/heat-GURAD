@@ -78,12 +78,12 @@ define(['./workbox-3cff757d'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.hg4bocpg95o"
+    "revision": "0.7rikf2102rs"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//, /^\/chennai-heat-guard\.zip$/, /^\/firebase-messaging-sw\.js$/]
+    denylist: [/^\/api\//, /^\/chennai-heat-guard\.zip$/, /^\/ChennaiHeatGuard\.apk$/, /^\/firebase-messaging-sw\.js$/]
   }));
   workbox.registerRoute(/^\/api\/zones.*/i, new workbox.NetworkFirst({
     "cacheName": "api-zones-cache",

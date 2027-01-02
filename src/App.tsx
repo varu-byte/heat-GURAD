@@ -43,6 +43,10 @@ import {
   UserProfileDoc,
 } from './firebase';
 import {
+  buildEsp32TempIncreaseCopy,
+  getBrowserNotificationPermission,
+  requestHeatNotificationPermission,
+  sendEsp32TempIncreaseNotification,
   sendHeatRiseNotification,
   shouldNotifyHeatRise,
 } from './utils/heatNotifications';
@@ -66,6 +70,7 @@ import {
   LocationError,
 } from './services/location';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useLiveSensor } from './hooks/useLiveSensor';
 import { AlertTriangle, RefreshCw, X } from 'lucide-react';
 
 function isAuthorityPath(): boolean {
@@ -114,6 +119,8 @@ function runViewTransition(update: () => void): void {
 
 export default function App() {
   const isOnline = useOnlineStatus();
+  const liveSensor = useLiveSensor();
+  const [preferEsp32, setPreferEsp32] = useState<boolean>(true);
 
   // App settings & accessibility (Default to English as requested)
   const [lang, setLang] = useState<Language>(() => {
@@ -149,6 +156,18 @@ export default function App() {
     getHeatNotifyPreference()
   );
   const lastObservedRiskRef = useRef<RiskLevel | null>(null);
+  const lastEsp32TempRef = useRef<number | null>(null);
+  const lastEsp32HeatIndexRef = useRef<number | null>(null);
+  const lastEsp32RiskRef = useRef<RiskLevel | null>(null);
+  const lastEsp32NotifyAtRef = useRef<number>(0);
+  const [notifyPermission, setNotifyPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    getBrowserNotificationPermission()
+  );
+  const [esp32RiseToast, setEsp32RiseToast] = useState<{
+    title: string;
+    body: string;
+    risk: RiskLevel;
+  } | null>(null);
 
   // Worker Data states
   const [zones, setZones] = useState<ZoneDetail[]>([]);
@@ -470,16 +489,24 @@ export default function App() {
 
   // Active risk for pinned alert banner directly beneath the top bar
   const activeZone = zones.find((z) => z.id === selectedZoneId) || zones[0];
-  const activeRisk =
-    userCoords && locationWeather
+  const isUsingEsp32 = Boolean(
+    preferEsp32 &&
+      liveSensor.isLive &&
+      liveSensor.heatIndex !== null &&
+      liveSensor.riskLevel !== null
+  );
+  const activeRisk = isUsingEsp32
+    ? liveSensor.riskLevel
+    : userCoords && locationWeather
       ? locationWeather.risk
       : activeZone?.current_reading?.risk || null;
-  const activeHI =
-    userCoords && locationWeather
+  const activeHI = isUsingEsp32
+    ? liveSensor.heatIndex
+    : userCoords && locationWeather
       ? locationWeather.heat_index
       : activeZone?.current_reading?.heat_index ?? null;
 
-  // Notify ONLY when heat risk rises into Moderate, High, or Extreme (skip cooling to Low)
+  // Notify ONLY when Open-Meteo heat risk rises into Moderate, High, or Extreme
   useEffect(() => {
     if (isAuthority || onboardingState !== 'ready' || !activeRisk || activeHI === null) {
       return;
@@ -488,7 +515,7 @@ export default function App() {
     const prevRisk = lastObservedRiskRef.current;
     lastObservedRiskRef.current = activeRisk;
 
-    if (!heatNotifyEnabled) return;
+    if (!heatNotifyEnabled || isUsingEsp32) return;
 
     if (shouldNotifyHeatRise(prevRisk, activeRisk)) {
       const locationName =
@@ -515,11 +542,108 @@ export default function App() {
     activeRisk,
     activeHI,
     heatNotifyEnabled,
+    isUsingEsp32,
     userCoords,
     locationWeather,
     activeZone,
     lang,
   ]);
+
+  // Live ESP32 temperature-increase push notifications (triggers on +1.0°C temp rise, +1.5°C HI rise, or risk escalation)
+  useEffect(() => {
+    if (
+      isAuthority ||
+      onboardingState !== 'ready' ||
+      !liveSensor.isLive ||
+      liveSensor.temperature === null ||
+      liveSensor.humidity === null ||
+      liveSensor.heatIndex === null ||
+      liveSensor.riskLevel === null
+    ) {
+      return;
+    }
+
+    const nextTemp = liveSensor.temperature;
+    const nextHI = liveSensor.heatIndex;
+    const nextHum = liveSensor.humidity;
+    const nextRisk = liveSensor.riskLevel;
+
+    // Seed baseline on first live packet without firing a false alert on initial page load
+    if (lastEsp32TempRef.current === null || lastEsp32HeatIndexRef.current === null) {
+      lastEsp32TempRef.current = nextTemp;
+      lastEsp32HeatIndexRef.current = nextHI;
+      lastEsp32RiskRef.current = nextRisk;
+      return;
+    }
+
+    const prevTemp = lastEsp32TempRef.current;
+    const prevHI = lastEsp32HeatIndexRef.current;
+    const prevRisk = lastEsp32RiskRef.current;
+
+    // Track downward cooling so a future rise triggers cleanly again
+    if (nextTemp < prevTemp && nextHI <= prevHI) {
+      lastEsp32TempRef.current = nextTemp;
+      lastEsp32HeatIndexRef.current = nextHI;
+      lastEsp32RiskRef.current = nextRisk;
+      return;
+    }
+
+    const tempDelta = nextTemp - prevTemp;
+    const hiDelta = nextHI - prevHI;
+    const riskEscalated = shouldNotifyHeatRise(prevRisk, nextRisk);
+    const cooldownElapsed = Date.now() - lastEsp32NotifyAtRef.current >= 60_000;
+    const notableRise = (tempDelta >= 1.0 || hiDelta >= 1.5) && cooldownElapsed;
+
+    if (!riskEscalated && !notableRise) {
+      return;
+    }
+
+    lastEsp32TempRef.current = nextTemp;
+    lastEsp32HeatIndexRef.current = nextHI;
+    lastEsp32RiskRef.current = nextRisk;
+    lastEsp32NotifyAtRef.current = Date.now();
+
+    if (!heatNotifyEnabled) return;
+
+    const payload = {
+      prevTemp,
+      nextTemp,
+      heatIndex: nextHI,
+      humidity: nextHum,
+      risk: nextRisk,
+      lang,
+    };
+
+    const copy = buildEsp32TempIncreaseCopy(payload);
+    setEsp32RiseToast({ title: copy.title, body: copy.body, risk: nextRisk });
+    sendEsp32TempIncreaseNotification(payload).catch(() => {});
+  }, [
+    isAuthority,
+    onboardingState,
+    liveSensor.isLive,
+    liveSensor.temperature,
+    liveSensor.humidity,
+    liveSensor.heatIndex,
+    liveSensor.riskLevel,
+    heatNotifyEnabled,
+    lang,
+  ]);
+
+  // Auto-dismiss in-app ESP32 temperature-rise toast after 12 seconds
+  useEffect(() => {
+    if (!esp32RiseToast) return;
+    const timer = setTimeout(() => setEsp32RiseToast(null), 12_000);
+    return () => clearTimeout(timer);
+  }, [esp32RiseToast]);
+
+  const handleEnableTempNotifications = useCallback(async () => {
+    const result = await requestHeatNotificationPermission();
+    setNotifyPermission(result);
+    if (result === 'granted') {
+      setHeatNotifyEnabled(true);
+      setHeatNotifyPreference(true);
+    }
+  }, []);
   const showPinnedAlertBanner =
     !isAuthority &&
     !loading &&
@@ -853,6 +977,13 @@ export default function App() {
                       onNavigateTab={(tab) => handleNavigateWorkerTab(tab)}
                       reliefPoints={reliefPoints}
                       todayBreakCount={todayBreakCount}
+                      liveSensor={liveSensor}
+                      preferEsp32={preferEsp32}
+                      onTogglePreferEsp32={() => setPreferEsp32((prev) => !prev)}
+                      tempAlertsActive={notifyPermission === 'granted' && heatNotifyEnabled}
+                      tempAlertsPermission={notifyPermission}
+                      onEnableTempAlerts={handleEnableTempNotifications}
+                      onToggleTempAlerts={() => handleToggleHeatNotify(!heatNotifyEnabled)}
                     />
                   )}
 
@@ -926,6 +1057,44 @@ export default function App() {
             </div>
           )}
         </main>
+
+        {/* Live ESP32 Temperature-Rise Foreground Alert Toast */}
+        {esp32RiseToast && !isAuthority && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="fixed top-20 right-4 left-4 sm:left-auto sm:w-[400px] z-50 hg-card p-4 border-l-4 border-l-[#D95D39] shadow-lg space-y-2.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <RiskBadge risk={esp32RiseToast.risk} lang={lang} compact />
+                <p className="text-sm font-extrabold text-[var(--hg-text)] leading-snug">
+                  {esp32RiseToast.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEsp32RiseToast(null)}
+                aria-label={lang === 'ta' ? 'மூடு' : 'Dismiss alert'}
+                className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center hover:bg-[var(--hg-surface-muted)] text-[var(--hg-text-muted)] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--hg-text-secondary)] leading-relaxed">
+              {esp32RiseToast.body}
+            </p>
+            {notifyPermission === 'default' && (
+              <button
+                type="button"
+                onClick={handleEnableTempNotifications}
+                className="min-h-[40px] px-3.5 rounded-[8px] bg-[var(--hg-action-bg)] hover:bg-[var(--hg-action-hover)] text-[var(--hg-action-text)] text-xs font-extrabold cursor-pointer transition"
+              >
+                {lang === 'ta' ? 'புஷ் அறிவிப்புகளை இயக்கு' : 'Enable Browser Push Alerts'}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Offline Toast Indicator */}
         <OfflineIndicator lang={lang} />
